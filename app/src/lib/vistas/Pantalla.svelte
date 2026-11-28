@@ -1,11 +1,13 @@
 <script lang="ts">
   import { lleno } from '../rango';
-  import { Volume2, VolumeX, Maximize, X, Eye } from '@lucide/svelte';
+  import { Volume2, VolumeX, Maximize, X, Eye, RotateCw } from '@lucide/svelte';
   import { voz, ver, pistaPantalla, volumenPantalla, camSobrePantalla } from '../voz.svelte';
   import Video from './Video.svelte';
   import { volumenPantallaDe } from '../prefs';
   import { duenio } from '../transmisorNativo';
-  import { completa, entrarPantallaCompleta, salirPantallaCompleta } from '../pantallaCompleta.svelte';
+  import { completa, entrarPantallaCompleta, salirPantallaCompleta, orientacion } from '../pantallaCompleta.svelte';
+  import { esCelular } from '../plataforma.svelte';
+  import { zoomTactil, type Zoom } from '../zoomTactil';
 
   // Una pantalla que se está mirando: video, quién transmite, espectadores, volumen, pantalla completa y cerrar.
   let { sid }: { sid: string } = $props();
@@ -27,6 +29,9 @@
     if (completa.sid !== null) void salirPantallaCompleta();
     else void entrarPantallaCompleta(voz.viendo.length > 1 ? 'todas' : sid);
   }
+  // Celular en pantalla completa: zoom con dos dedos y el botón para girarla 90°.
+  const agrandada = $derived(completa.sid === sid || completa.sid === 'todas');
+  let zoom = $state<Zoom>({ s: 1, x: 0, y: 0 });
   function sonar(v: number) {
     if (v) ultimo = v;
     pct = v;
@@ -35,7 +40,9 @@
 </script>
 
 <!-- Pantalla completa sobre el contenedor (no el <video>): el mute nativo del video no toca el audio, que va por otra pista. -->
-<div class="escenario" class:completa={completa.sid === sid}>
+<div class="escenario" class:completa={completa.sid === sid} class:girada={completa.sid === sid && completa.girada}
+  use:zoomTactil={{ activo: esCelular && agrandada, girada: completa.girada, alCambiar: (z) => (zoom = z) }}>
+  <div class="lienzo" style:transform={zoom.s > 1 ? `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})` : undefined}>
   {#if pista}<Video {pista} etiqueta={`Pantalla de ${p?.nombre ?? ''}`} />{/if}
   <span class="arriba"><span class="vivo"><span class="punto"></span>EN VIVO</span>
     <span class="espectadores num" title="Personas mirando"><Eye size={14} strokeWidth={1.75} />{p?.espectadores ?? 0}</span></span>
@@ -45,12 +52,17 @@
       <button class="icono esconder" onclick={() => (camEscondida = true)} aria-label="Esconder la cámara" title="Esconder la cámara"><X size={12} strokeWidth={2} /></button>
     </div>
   {/if}
+  </div>
   <span class="etiqueta">{p?.nombre ?? ''}</span>
   <button class="icono cerrar" onclick={() => ver(sid, false)} aria-label="Dejar de ver" title="Dejar de ver"><X size={16} strokeWidth={1.75} /></button>
   <div class="controles">
     <button class="icono" onclick={() => sonar(pct ? 0 : ultimo)} aria-label={pct ? 'Silenciar transmisión' : 'Activar sonido'}>
       {#if pct}<Volume2 size={16} strokeWidth={1.75} />{:else}<VolumeX size={16} strokeWidth={1.75} />{/if}</button>
     <input type="range" min="0" max="200" step="5" bind:value={pct} style={lleno(pct, 0, 200)} aria-label="Volumen de la transmisión" oninput={() => sonar(pct)} />
+    {#if esCelular && agrandada && (orientacion.vertical || completa.girada)}
+      <button class="icono" onclick={() => (completa.girada = !completa.girada)} aria-pressed={completa.girada}
+        aria-label={completa.girada ? 'Volver a vertical' : 'Girar la transmisión'} title="Girar"><RotateCw size={16} strokeWidth={1.75} /></button>
+    {/if}
     <button class="icono" onclick={pantallaCompleta} aria-label="Pantalla completa" title="Pantalla completa"><Maximize size={16} strokeWidth={1.75} /></button>
   </div>
 </div>
@@ -81,6 +93,8 @@
   /* Controles arriba a la derecha y abajo: aparecen al pasar el mouse (por opacidad). */
   .cerrar, .controles { opacity: 0; transition: opacity var(--dur-media); }
   .escenario:hover .cerrar, .escenario:hover .controles, .cerrar:focus-visible, .controles:focus-within { opacity: 1; }
+  /* Pantalla táctil: sin mouse no hay hover y quedaban invisibles (no se encontraba pantalla completa ni girar). */
+  @media (hover: none) { .cerrar, .controles { opacity: 1; } }
   .cerrar { position: absolute; top: 12px; right: 12px; background: rgb(8 9 13 / .75); }
   .controles { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 4px; padding: 2px 6px; background: rgb(8 9 13 / .75); border-radius: var(--radio-menu); }
   .controles input { width: 100px; }
@@ -88,6 +102,11 @@
   :global(.escenarios.completa) .controles { bottom: 92px; }
   /* Pantalla completa (la página entera va a pantalla completa): tapa todo lo demás. */
   .escenario.completa { position: fixed; inset: 0; z-index: 100; height: auto; border: 0; border-radius: 0; background: #000; }
+  /* Agrandada: los dedos son del zoom (zoomTactil), no del navegador. */
+  .escenario.completa, :global(.escenarios.completa) .escenario { touch-action: none; }
+  .lienzo { position: absolute; inset: 0; transform-origin: center; }
+  /* Girada (celular): rotada 90° y del tamaño de la pantalla de costado. */
+  .escenario.completa.girada { inset: auto; top: 50%; left: 50%; width: 100dvh; height: 100dvw; transform: translate(-50%, -50%) rotate(90deg); }
   /* Al agrandarse, la transmisión crece suave desde su lugar en vez de saltar. */
   :global([data-modo='moderno']) .escenario.completa { animation: agrandar 220ms var(--curva-salida); }
   @keyframes agrandar { from { opacity: .5; transform: scale(.96); } }

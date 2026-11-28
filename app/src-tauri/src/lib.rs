@@ -47,11 +47,17 @@ pub fn run() {
             let _ = w.hide();
             let _ = w.emit("a-la-bandeja", ());
         });
+    // Celular: thunderop://oauth devuelve el login de Google/Microsoft a la app (ver cuenta.svelte.ts).
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_deep_link::init());
     builder
         // Como Discord: la app se da sola el micrófono, pero solo a su propio origen (los ajustes de privacidad de Windows siguen mandando).
         .on_permission_request(|w, kind| match kind {
+            // En el celular esto corre en el hilo de Android y `w.url()` espera al bucle de Tauri: se trababa la app
+            // al entrar a una sala (ANR). Default deja que Android pida su permiso; `on_navigation` ya limita el origen.
+            _ if cfg!(mobile) => PermissionResponse::Default,
             PermissionKind::Microphone if w.url().is_ok_and(|u| es_origen_app(&u, dev_url(&w).as_ref())) => PermissionResponse::Allow,
-            // Fuera de Windows también la cámara: WebKitGTK la niega sin preguntar; en Android el permiso del sistema lo pide MainActivity.
+            // Fuera de Windows también la cámara: WebKitGTK la niega sin preguntar.
             PermissionKind::Camera if !cfg!(windows) && w.url().is_ok_and(|u| es_origen_app(&u, dev_url(&w).as_ref())) => PermissionResponse::Allow,
             _ => PermissionResponse::Default,
         })

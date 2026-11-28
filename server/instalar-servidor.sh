@@ -149,6 +149,12 @@ abrir() { iptables -C INPUT -p "$1" --dport "$2" -j ACCEPT 2>/dev/null || iptabl
 abrir tcp 80; abrir tcp 443; abrir tcp 7881; abrir udp 50000:50100
 netfilter-persistent save
 
+# En WSL la hora ya la sincroniza WSL con Windows. Si además corre timesyncd, se pelean: cada 32 s el reloj
+# salta medio segundo y cambia de velocidad, LiveKit cree que hay congestión y las transmisiones se ven en fotos.
+if grep -qi microsoft /proc/version; then
+  systemctl disable --now systemd-timesyncd 2>/dev/null || true
+fi
+
 systemctl daemon-reload
 systemctl enable thunderop-livekit thunderop-pocketbase caddy
 systemctl restart thunderop-livekit thunderop-pocketbase caddy

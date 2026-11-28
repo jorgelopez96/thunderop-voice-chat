@@ -739,8 +739,10 @@ function errorCamara(e: unknown) {
 }
 
 const RESOLUCION_CAM = { width: 1920, height: 1080, frameRate: 60 };
+// Celular: 1080p a 30. Pedir 60 hacía que muchas cámaras (sobre todo la frontal) eligieran un modo de menos resolución.
+const RESOLUCION_CAM_CELULAR = { width: 1920, height: 1080, frameRate: 30 };
 // En el celular se elige frontal o trasera; en la PC, el dispositivo guardado en Configuración.
-const opcionesCamara = () => (esCelular ? { facingMode: voz.camTrasera ? 'environment' as const : 'user' as const, resolution: RESOLUCION_CAM }
+const opcionesCamara = () => (esCelular ? { facingMode: voz.camTrasera ? 'environment' as const : 'user' as const, resolution: RESOLUCION_CAM_CELULAR }
   : { deviceId: leerPrefs().camara ?? 'default', resolution: RESOLUCION_CAM });
 
 /** Abre la cámara con el fondo guardado, sin publicarla. Si el fondo falla, la cámara anda igual sin él. */
@@ -769,10 +771,15 @@ async function soltar(t: LocalVideoTrack) {
   finally { t.stop(); }
 }
 
+// Celular: H.264 lo codifica el chip (VP8 iba por software, el procesador no daba y WebRTC bajaba la resolución sola),
+// con 6 Mbps para la capa de 1080p (la de fábrica, 3 Mbps, se pixelaba al moverse) y, si falta red o procesador, baja
+// los cuadros por segundo antes que la nitidez.
+const CAM_CELULAR = { videoCodec: 'h264', videoEncoding: { maxBitrate: 6_000_000, maxFramerate: 30 }, degradationPreference: 'maintain-resolution' } as const;
+
 async function publicarCamara(r: Room, t: LocalVideoTrack) {
   camOcupada = true;
   try {
-    await r.localParticipant.publishTrack(t, { source: lk.Track.Source.Camera, simulcast: true, videoSimulcastLayers: [lk.VideoPresets.h360, lk.VideoPresets.h720] });
+    await r.localParticipant.publishTrack(t, { source: lk.Track.Source.Camera, simulcast: true, videoSimulcastLayers: [lk.VideoPresets.h360, lk.VideoPresets.h720], ...(esCelular ? CAM_CELULAR : {}) });
     if (room === r) { voz.camara = true; await alinearFondo(t); }
     else await soltar(t);
   } catch {

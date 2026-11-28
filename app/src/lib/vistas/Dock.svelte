@@ -146,7 +146,8 @@
   let flotante = $state<HTMLElement>();
   let quieto = $state(false);
   $effect(() => {
-    if (completa.sid === null) { if (flotante?.matches(':popover-open')) flotante.hidePopover(); return; }
+    // En el celular no: es la barra de la compu y quedaba encima de la del celu (la pantalla completa se cierra tocando).
+    if (completa.sid === null || pantalla.movil) { if (flotante?.matches(':popover-open')) flotante.hidePopover(); return; }
     if (!flotante?.matches(':popover-open')) flotante?.showPopover();
     let t: ReturnType<typeof setTimeout> | undefined;
     const mover = () => { quieto = false; clearTimeout(t); t = setTimeout(() => (quieto = true), 3000); };

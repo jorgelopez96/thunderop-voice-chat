@@ -4,8 +4,8 @@
   import { lleno } from '../rango';
   import Insignia from './Insignia.svelte';
   import type { RecordModel } from 'pocketbase';
-  import { MicOff, Users, ChevronRight, MessageSquare, Eye, EyeOff, Volume2, Menu, ChevronLeft } from '@lucide/svelte';
-  import { pantalla } from '../plataforma.svelte';
+  import { MicOff, Users, ChevronRight, MessageSquare, Eye, EyeOff, Volume2, Menu, ChevronLeft, SwitchCamera, Maximize } from '@lucide/svelte';
+  import { pantalla, esCelular } from '../plataforma.svelte';
   import { mantener } from '../mantener';
   import { navMovil, cerrarCapa } from '../navMovil.svelte';
   import { foto } from '../foto';
@@ -15,7 +15,7 @@
   import { abrirChat, enviar, borrar } from '../chat.svelte';
   import AhoraSuena from './AhoraSuena.svelte';
   import Chat from './Chat.svelte';
-  import { voz, volumen, silenciar, desconectar, moverA, bloquearVoz, ver, pistaPantallaPropia, pistaCamara, vistaPrevia, moverCamEnPantalla } from '../voz.svelte';
+  import { voz, volumen, silenciar, desconectar, moverA, bloquearVoz, ver, pistaPantallaPropia, pistaCamara, vistaPrevia, moverCamEnPantalla, voltearCamara } from '../voz.svelte';
   import Pantalla from './Pantalla.svelte';
   import EscenarioYoutube from './EscenarioYoutube.svelte';
   import { youtube } from '../youtube/youtube.svelte';
@@ -95,6 +95,34 @@
   const enEscena = $derived(voz.viendo.length + (youtube.actual ? 1 : 0)); // transmisiones que se miran + el video de YouTube juntos
   // En el celular el chat de la sala se abre a pantalla completa desde el dock (navMovil.chatSala).
   const verChat = $derived(pantalla.movil ? navMovil.chatSala : chatAbierto);
+  // Celular, como Discord: tocar una cámara la pone grande arriba (foco) y el resto queda en una tira; tocarla de nuevo
+  // vuelve a la grilla. Si esa persona apaga la cámara o se va, se vuelve solo.
+  let foco = $state<string | null>(null);
+  const enfocado = $derived((void voz.participantes, pantalla.movil && foco ? voz.participantes.find((x) => x.id === foco && x.camara && pistaCamara(x.id)) : undefined));
+  const miId = $derived(sesion.usuario?.id);
+  function tocarCam(id: string) {
+    if (Date.now() - mantuvo < 800) return;
+    if (pantalla.movil) { foco = foco === id ? null : id; return; }
+    void (completa.sid !== null ? salirPantallaCompleta() : entrarPantallaCompleta(`cam:${id}`));
+  }
+  // Mirando una transmisión con la cámara prendida: tu cámara en una ventanita que se arrastra; un toque la agranda.
+  // Arranca abajo a la izquierda, sobre tu propia tarjeta: a la derecha tapaba los botones de la transmisión.
+  const conVentanita = $derived((void voz.participantes, pantalla.movil && voz.camara && enEscena > 0 && completa.sid === null && !!miId && !!pistaCamara(miId)));
+  let ventanita = $state({ x: 12, y: 12, grande: false });
+  function moverVentanita(e: PointerEvent) {
+    const el = e.currentTarget as HTMLElement, x0 = e.clientX, y0 = e.clientY, inicio = { ...ventanita };
+    let movio = false;
+    el.setPointerCapture(e.pointerId);
+    const mover = (m: PointerEvent) => {
+      const dx = m.clientX - x0, dy = m.clientY - y0;
+      if (Math.hypot(dx, dy) > 6) movio = true;
+      const r = el.getBoundingClientRect();
+      ventanita.x = Math.min(innerWidth - r.width, Math.max(0, inicio.x + dx));
+      ventanita.y = Math.min(innerHeight - r.height - 70, Math.max(0, inicio.y - dy));
+    };
+    el.addEventListener('pointermove', mover);
+    el.addEventListener('lostpointercapture', () => { el.removeEventListener('pointermove', mover); if (!movio) ventanita.grande = !ventanita.grande; }, { once: true });
+  }
   function plegarChat(a: boolean) { chatAbierto = a; try { localStorage.setItem('dm.chatSala', a ? '1' : '0'); } catch { /* sin almacenamiento */ } }
 
   // Ancho del chat de la sala: se arrastra el borde izquierdo (o flechas con el foco), se guarda en esta PC; doble clic vuelve al de siempre.
@@ -135,23 +163,37 @@
     {#if voz.conectando}<p role="status">Conectando…</p>{/if}
     {#if error}<p role="alert">{error}</p>{/if}
 
+    {#if enfocado}{@const f = enfocado}{@const mf = miembro(f.id)}
+      <div class="foco" class:completa={completa.sid === `cam:${f.id}`}>
+        <button class="plano cam" data-giro={f.giro || undefined} aria-label="Volver a la grilla"
+          onclick={() => (completa.sid !== null ? salirPantallaCompleta() : (foco = null))}>
+          <Video pista={pistaCamara(f.id)!} clase="video-cam" etiqueta={`Cámara de ${mf?.name || f.nombre}`} /></button>
+        <span class="etiqueta-nombre"><span class="mic"><EstadoVoz silenciado={f.silenciado} ensordecido={f.ensordecido} tam={16} /></span>
+          <span class="nombre">{mf?.name || f.nombre}{f.local ? ' (vos)' : ''}</span></span>
+        <div class="acciones-foco">
+          {#if f.local && esCelular}<button class="icono" onclick={voltearCamara} aria-label={voz.camTrasera ? 'Usar la cámara frontal' : 'Usar la cámara trasera'} title="Dar vuelta la cámara"><SwitchCamera size={18} strokeWidth={1.75} /></button>{/if}
+          <button class="icono" onclick={() => (completa.sid !== null ? salirPantallaCompleta() : entrarPantallaCompleta(`cam:${f.id}`))} aria-label="Pantalla completa" title="Pantalla completa"><Maximize size={18} strokeWidth={1.75} /></button>
+        </div>
+      </div>
+    {/if}
     {#if enEscena}
       <!-- Una sola: grande. Varias: lado a lado si entran a un tamaño que se distinga, si no una abajo de la otra. -->
       <!-- Todas las que se miran entran en el espacio que hay, sin scroll: 1 = entera, 2 = mitad y mitad, 3-4 = de a dos. -->
-      <div class="escenarios" class:completa={completa.sid === 'todas'} data-n={Math.min(enEscena, 5)}>
+      <div class="escenarios" class:completa={completa.sid === 'todas'} class:girada={completa.sid === 'todas' && completa.girada} data-n={Math.min(enEscena, 5)}>
         {#each voz.viendo as sid (sid)}<Pantalla {sid} />{/each}
         {#if youtube.actual}<EscenarioYoutube />{/if}
       </div>
     {/if}
-    <ul class="franja" class:oculta={ocultarGente && enEscena > 0}>
+    <ul class="franja" class:oculta={ocultarGente && enEscena > 0} class:tira={!!enfocado}>
       {#each voz.participantes as p, i (p.id)}
         {@const m = miembro(p.id)}
-        <li style:--i={Math.min(i, 5)} class:hablando={p.hablando} class:transmite={p.transmite} style="background:{fondo(m?.color, p.nombre)};--habla:{m?.color || 'var(--acento)'}" oncontextmenu={(e) => abrirMenu(e, p)} use:mantener={(x, y) => { mantuvo = Date.now(); abrirMenu({ clientX: x, clientY: y, preventDefault() {} } as MouseEvent, p); }}>
+        <li style:--i={Math.min(i, 5)} class:enfocado={enfocado?.id === p.id} class:hablando={p.hablando} class:transmite={p.transmite} style="background:{fondo(m?.color, p.nombre)};--habla:{m?.color || 'var(--acento)'}" oncontextmenu={(e) => abrirMenu(e, p)} use:mantener={(x, y) => { mantuvo = Date.now(); abrirMenu({ clientX: x, clientY: y, preventDefault() {} } as MouseEvent, p); }}>
           {#if p.transmite}<span class="chips-vivo"><span class="vivo"><span class="punto-vivo"></span>EN VIVO</span>{@render espectadores(p.espectadores)}</span>{/if}
           {#if p.camara && pistaCamara(p.id)}<!-- Clic (o tocar) agranda la cámara a pantalla completa; de nuevo, vuelve. -->
             <button class="plano cam" data-giro={p.giro || undefined} class:completa={completa.sid === `cam:${p.id}`} aria-label={`Agrandar la cámara de ${m?.name || p.nombre}`}
-              onclick={() => { if (Date.now() - mantuvo < 800) return; void (completa.sid !== null ? salirPantallaCompleta() : entrarPantallaCompleta(`cam:${p.id}`)); }}>
+              onclick={() => tocarCam(p.id)}>
               <Video pista={pistaCamara(p.id)!} clase="video-cam" etiqueta={`Cámara de ${m?.name || p.nombre}`} /></button>
+            {#if p.local && esCelular}<button class="icono voltear" onclick={voltearCamara} aria-label={voz.camTrasera ? 'Usar la cámara frontal' : 'Usar la cámara trasera'} title="Dar vuelta la cámara"><SwitchCamera size={16} strokeWidth={1.75} /></button>{/if}
           {:else}<img class="avatar" alt="" src={foto(m, '256x256')} />{/if}
           {#if p.transmite && !p.local && p.pantalla}{@const sid = p.pantalla}{@const viendo = voz.viendo.includes(sid)}
             <button class="primario ver" aria-pressed={viendo} onclick={() => ver(sid, !viendo)}>{viendo ? 'Dejar de ver' : 'Ver'}</button>{/if}
@@ -178,6 +220,13 @@
       {:else}<button class="plano" onclick={() => vistaPrevia(true)}>Mostrar vista previa</button>{/if}
     </div>{/if}
 
+    {#if conVentanita && miId}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="ventanita" class:grande={ventanita.grande} style:left="{ventanita.x}px" style:bottom="{ventanita.y + 70}px" onpointerdown={moverVentanita}
+        title="Arrastrá para moverla · tocá para agrandarla">
+        <Video pista={pistaCamara(miId)!} clase="video-cam" etiqueta="Tu cámara" />
+      </div>
+    {/if}
     <!-- En la compu va en el dock. -->
     {#if pantalla.movil}<div class="pie-musica"><AhoraSuena /></div>{/if}
   </div>
@@ -216,6 +265,23 @@
      detrás de la cámara al mover el mouse. */
   .cam.completa, .cam.completa:hover:not(:disabled) { position: fixed; z-index: 100; border-radius: 0; background: #000; }
   .cam.completa :global(.video-cam) { object-fit: contain; }
+  /* Celular: la cámara en foco, grande arriba; el resto de la gente pasa a una tira que se desliza de costado. */
+  .foco { position: relative; flex: none; aspect-ratio: 3 / 4; max-height: 58dvh; width: 100%; border-radius: var(--radio-grande); overflow: hidden; background: #000; }
+  .foco .etiqueta-nombre { position: absolute; left: 10px; bottom: 10px; z-index: 1; }
+  .acciones-foco { position: absolute; top: 10px; right: 10px; z-index: 1; display: flex; gap: 6px; }
+  /* También en :hover: en el celular el toque deja el hover pegado y el de .icono lo volvía transparente. */
+  .acciones-foco .icono, .acciones-foco .icono:hover:not(:disabled), .voltear, .voltear:hover:not(:disabled) { background: rgb(8 9 13 / .7); color: #fff; }
+  .foco.completa { position: fixed; inset: 0; z-index: 100; max-height: none; aspect-ratio: auto; border-radius: 0; }
+  .foco.completa :global(.video-cam) { object-fit: contain; }
+  .franja.tira { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .franja.tira li { flex: 0 0 132px; grid-template-rows: 0 minmax(0, 1fr) 22px; gap: 4px; padding: 4px; }
+  .franja.tira li.enfocado, .franja.tira .chips-vivo, .franja.tira .ver, .franja.tira .voltear { display: none; }
+  .franja.tira .etiqueta-nombre { height: 22px; padding: 0 8px; font-size: 11.5px; }
+  .voltear { grid-column: 2; grid-row: 1; justify-self: end; z-index: 1; min-height: 32px; width: 32px; padding: 0; }
+  .ventanita { position: fixed; z-index: 20; width: 96px; aspect-ratio: 3 / 4; border-radius: var(--radio-menu); overflow: hidden; background: #000;
+    box-shadow: var(--sombra-2); border: 2px solid var(--borde-fuerte); touch-action: none; transition: width var(--dur-media); }
+  .ventanita.grande { width: 168px; }
+  .ventanita :global(.video-cam) { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
   .voz { display: grid; grid-template-columns: 1fr; min-height: 0; min-width: 0; }
   .voz.conChat { grid-template-columns: minmax(0, 1fr) clamp(296px, var(--ancho-chat), 60%); }
   .borde-chat { position: absolute; inset: 0 auto 0 -4px; width: 8px; z-index: 2; cursor: col-resize; touch-action: none; }
@@ -227,7 +293,11 @@
   .voz.movil .franja { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .voz.movil header { height: calc(52px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
   .voz.movil .chatSala { position: fixed; inset: 0; z-index: 15; padding-top: env(safe-area-inset-top); border: 0; }
-  .centro { padding: 0 16px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; min-width: 0; container-type: inline-size; }
+  .centro { padding: 0 16px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  /* Solo en la compu: container-type hace de contenedor de lo `position: fixed` de adentro, y en el celular la pantalla
+     completa de una cámara o transmisión quedaba del alto de esta columna (asomaba el dock abajo). */
+  .voz:not(.movil) .centro { container-type: inline-size; }
+  .voz.movil header .rotulo { display: none; }
   /* Con la ventana angosta los textos de la cabecera no se parten en renglones: el nombre se corta con … y los botones
      quedan solo con el ícono. */
   header > :global(*) { flex: none; white-space: nowrap; }
@@ -273,6 +343,8 @@
   .escenarios[data-n='5'] { grid-template-columns: repeat(3, 1fr); }
   .voz.movil .escenarios { grid-template-columns: 1fr; }
   .escenarios.completa { position: fixed; inset: 0; z-index: 100; padding: 4px; gap: 4px; background: #000; }
+  /* Girada (celular): rotada 90° y del tamaño de la pantalla de costado. */
+  .escenarios.completa.girada { inset: auto; top: 50%; left: 50%; width: 100dvh; height: 100dvw; transform: translate(-50%, -50%) rotate(90deg); }
   /* Pegada abajo, justo arriba del dock, aunque haya pocas tarjetas o muchas (sticky al scrollear). */
   .pie-musica { margin-top: auto; position: sticky; bottom: 0; }
   .pie-musica:empty { display: none; }

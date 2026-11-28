@@ -6,7 +6,8 @@ import { esEscritorio } from './plataforma.svelte';
 // no recibía clics. En la app, Tauri ya lleva la ventana a pantalla completa solo; si estaba maximizada se restaura
 // antes (maximizada y sin bordes, Windows le deja el lugar de la barra de tareas: franja negra) y se vuelve a
 // maximizar al salir. La sombra de la ventana se apaga mientras dura.
-export const completa = $state<{ sid: string | null }>({ sid: null }); // la transmisión agrandada, o 'todas'
+// `girada`: en el celular, la transmisión rotada 90° con CSS para verla de costado con el celu en vertical.
+export const completa = $state<{ sid: string | null; girada: boolean }>({ sid: null, girada: false }); // la transmisión agrandada, o 'todas'
 let estabaMax = false;
 
 const ventana = async () => (await import('@tauri-apps/api/window')).getCurrentWindow();
@@ -80,7 +81,13 @@ if (typeof document !== 'undefined') {
   document.addEventListener('fullscreenchange', () => {
     if (document.fullscreenElement || completa.sid === null) return;
     completa.sid = null;
+    completa.girada = false;
     // Con Esc el navegador ya salió: el telón cae de golpe para tapar el maximizar.
     void bajarTelon(false).then(devolverVentana).then(subirTelon);
   });
 }
+
+// Celular en vertical: el botón Girar solo aparece así; si se lo gira de verdad, la rotación con CSS se saca sola.
+const vertical = typeof matchMedia === 'function' ? matchMedia('(orientation: portrait)') : null;
+export const orientacion = $state({ vertical: vertical?.matches ?? true });
+vertical?.addEventListener('change', (e) => { orientacion.vertical = e.matches; if (!e.matches) completa.girada = false; });

@@ -91,6 +91,8 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
+/* Sin zoom de la página con los dedos (Safari ignora user-scalable=no del viewport): solo las transmisiones agrandadas tienen zoom propio. */
+html { touch-action: pan-x pan-y; }
 /* Windows no trae banderas de países: esta fuente solo cubre las banderas (indicadores regionales y las de Inglaterra/Escocia/Gales).
    Subconjunto de Twemoji (gráficos de Twitter, CC-BY 4.0) armado por country-flag-emoji-polyfill (MIT). */
 @font-face { font-family: 'Banderas'; src: url('/fuentes/banderas.woff2') format('woff2'); font-display: swap;

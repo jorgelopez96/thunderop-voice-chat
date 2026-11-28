@@ -30,6 +30,9 @@
     "withGlobalTauri": false
   },
   "plugins": {
+    "deep-link": {
+      "mobile": [{ "scheme": ["thunderop"], "appLink": false }]
+    },
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQxNzNFOEQyQUJBQjRERkEKUldUNlRhdXIwdWh6UVNDWWNRck9vVFhmN0VHclpoYWltNzJpL3ZpQTJaNktpMVQySDFSeTd2NEQK",
       "endpoints": [],

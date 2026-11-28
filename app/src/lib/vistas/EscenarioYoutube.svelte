@@ -87,6 +87,7 @@
   /* Controles: aparecen al pasar el mouse; en pausa quedan a la vista. */
   .cerrar, .controles { opacity: 0; transition: opacity var(--dur-media); }
   .escenario:hover .cerrar, .escenario:hover .controles, .pausado .controles, .cerrar:focus-visible, .controles:focus-within { opacity: 1; }
+  @media (hover: none) { .cerrar, .controles { opacity: 1; } } /* táctil: sin hover quedaban invisibles */
   .cerrar { position: absolute; top: 12px; right: 12px; background: rgb(8 9 13 / .75); }
   .controles { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 2px 6px;
     background: rgb(8 9 13 / .75); border-radius: var(--radio-menu); }
