@@ -1,10 +1,16 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import PocketBase from 'pocketbase';
 
 /** El nombre es único en el servidor: se le suma un sufijo al azar ("Ana3f2a"; un contador se reinicia si Playwright cambia de worker); los specs buscan "Ana" por subcadena. */
 /** Lo de `nombre` en un registro por nombre de usuario (que lleva el sufijo de `crearCuenta`). */
 export const de = <T>(r: Record<string, T>, nombre: string) => Object.entries(r).find(([k]) => k.startsWith(nombre))?.[1];
+
+/** Textos cortados o que no entran en su caja dentro de `raiz` (lo que se ve tapado o con scroll de costado). Vacío = todo entra. */
+export const cortados = (raiz: Locator) => raiz.evaluate((r) => [r, ...r.querySelectorAll<HTMLElement>('*')].filter((e) => {
+  if (!(e as HTMLElement).checkVisibility?.()) return false;
+  return e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible';
+}).map((e) => `${e.tagName.toLowerCase()}.${e.className} «${(e.textContent ?? '').trim().slice(0, 40)}»`));
 
 const PB = `http://127.0.0.1:${process.env.E2E_PB_PORT ?? 8091}`;
 let admin: PocketBase | undefined;

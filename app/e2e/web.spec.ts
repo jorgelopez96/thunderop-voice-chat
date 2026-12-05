@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { crearCuenta, crearGrupo } from './cuentas';
+import { cortados, crearCuenta, crearGrupo } from './cuentas';
 
 // Versión web: lo que en el navegador se comporta distinto que en el escritorio.
 
@@ -504,7 +504,7 @@ test('la sala de voz con gente muestra hace cuánto hay gente y el tiempo corre'
   await expect.poll(() => sala.textContent(), { timeout: 5_000 }).not.toBe(antes);
 });
 
-test('celular: Google es solo el logo y la Configuración entra en la pantalla con solapas deslizables', async ({ browser }) => {
+test('celular: Google es solo el logo y la Configuración entra en la pantalla: lista de secciones y después la sección', async ({ browser }) => {
   const p = await (await browser.newContext({ viewport: CELULAR })).newPage();
   await p.goto('/');
   const google = p.getByRole('button', { name: 'Entrar con Google' });
@@ -518,10 +518,15 @@ test('celular: Google es solo el logo y la Configuración entra en la pantalla c
   const caja = (await modal.boundingBox())!;
   expect(caja.x).toBeGreaterThanOrEqual(0);
   expect(caja.x + caja.width).toBeLessThanOrEqual(CELULAR.width);
-  const solapas = modal.locator('.solapas');
-  expect(await solapas.evaluate((e) => getComputedStyle(e).overflowX)).toBe('auto');
-  expect(await solapas.evaluate((e) => getComputedStyle(e).scrollbarWidth)).toBe('none');
-  const icono = modal.getByRole('tab', { name: 'Apariencia y rendimiento' }).locator('svg');
+  // Primero la lista de secciones; al tocar una, la sección a pantalla completa con flecha para volver.
+  expect(await cortados(modal)).toEqual([]);
+  await modal.getByRole('tab', { name: 'Apariencia' }).click();
+  await expect(modal.getByRole('heading', { name: 'Apariencia' })).toBeVisible();
+  await expect(modal.getByRole('tab', { name: 'Audio' })).toBeHidden();
+  expect(await cortados(modal)).toEqual([]);
+  await modal.getByRole('button', { name: 'Volver a la lista' }).click();
+  await expect(modal.getByRole('tab', { name: 'Audio' })).toBeVisible();
+  const icono = modal.getByRole('tab', { name: 'Apariencia' }).locator('svg').first();
   expect((await icono.boundingBox())!.width).toBeGreaterThanOrEqual(15);
   expect(await sinScrollLateral(p)).toBe(true);
 });

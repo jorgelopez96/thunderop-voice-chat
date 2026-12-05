@@ -107,10 +107,14 @@ test('supresión fuerte (DeepFilterNet): arranca sin errores y el audio sigue ll
   });
   for (const p of [a, b]) await p.getByRole('button', { name: 'Sala de voz General' }).click();
   for (const p of [a, b]) await expect(p.locator('section.voz .franja li')).toHaveCount(2, { timeout: 15_000 });
-  await a.waitForTimeout(8000); // baja y compila el modelo (16 MB)
+  // Baja y compila el modelo (16 MB); el hilo de audio informa la carga cada 500 cuadros (5 s): si llega, el modelo está filtrando.
+  const carga = () => a.evaluate(() => (globalThis as unknown as { __voz: { cargaDfn(): Promise<number> } }).__voz.cargaDfn());
+  await expect.poll(carga, { timeout: 30_000 }).toBeGreaterThan(0);
   await expect(a.getByRole('alert')).toHaveCount(0);
+  // El micrófono falso es un tono fijo de 440 Hz y DeepFilterNet lo borra como ruido: lo que llega es casi silencio
+  // (~550 B/s de Opus, contra ~5 KB/s con el tono). Alcanza con que los paquetes sigan llegando.
   const bytes = () => b.evaluate(() => (globalThis as unknown as { __voz: { stats(): Promise<{ remotos: Record<string, { bytes: number }> }> } }).__voz.stats())
     .then((s) => Object.entries(s.remotos).find(([n]) => n.startsWith('Ana'))?.[1].bytes ?? 0);
   const antes = await bytes();
-  await expect.poll(bytes, { timeout: 10_000 }).toBeGreaterThan(antes + 5000);
+  await expect.poll(bytes, { timeout: 10_000 }).toBeGreaterThan(antes + 2000);
 });

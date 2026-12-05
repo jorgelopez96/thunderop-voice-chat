@@ -12,9 +12,10 @@
   import Actualizacion from '$lib/vistas/Actualizacion.svelte';
   import BarraTitulo from '$lib/vistas/BarraTitulo.svelte';
   import { iniciarAtajos } from '$lib/atajos.svelte';
-  import { aplicarModo, aplicarTema, modoGuardado, temaGuardado } from '$lib/tema';
+  import { aplicarFondo, aplicarModo, aplicarTema, fondoGuardado, modoGuardado, temaGuardado } from '$lib/tema';
 
   aplicarTema(temaGuardado());
+  aplicarFondo(fondoGuardado());
   aplicarModo(modoGuardado());
 
   onMount(validarSesionAlIniciar);

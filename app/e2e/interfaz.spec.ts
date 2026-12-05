@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { crearCuenta, crearGrupo, unirse } from './cuentas';
+import { cortados, crearCuenta, crearGrupo, unirse } from './cuentas';
 
 test('foto de perfil: un GIF de 3 MB se sube y se muestra entero (animado, sin miniatura)', async ({ page }) => {
   await crearCuenta(page, 'Gifo');
@@ -78,16 +78,28 @@ test('en la sala: mensaje privado a un amigo, ancho del chat y configuración co
   await a.screenshot({ path: 'test-results/z-menu-mic.png' });
   await a.keyboard.press('Escape');
 
-  // Configuración: se ve todo sin scroll (en 1280×720) y Guardar la cierra. El nombre del Predeterminado lo prueba dispositivos.test.ts.
+  // Configuración: cada sección entra sin scroll (en 1280×720), sin textos cortados, y Guardar la cierra. El nombre del Predeterminado lo prueba dispositivos.test.ts.
   await a.getByRole('button', { name: 'Configuración' }).click();
   const config = a.locator('dialog.config');
-  const altos = new Set<number>(); // todas las solapas del mismo alto: el modal no salta al cambiar
-  for (const solapa of ['Cuenta', 'Audio', 'Transmisión', 'Notificaciones', 'Apariencia y rendimiento']) {
-    await config.getByRole('tab', { name: solapa }).click();
-    expect(await config.evaluate((d) => d.scrollHeight - d.clientHeight), solapa).toBeLessThanOrEqual(1);
+  const altos = new Set<number>(); // todas las secciones del mismo alto: el modal no salta al cambiar
+  for (const seccion of ['Mi cuenta', 'Notificaciones', 'Audio', 'Transmisión', 'Apariencia', 'Rendimiento']) {
+    await config.getByRole('tab', { name: seccion }).click();
+    await expect(config.getByRole('heading', { level: 2 })).toHaveText(seccion);
+    expect(await config.locator('.contenido').evaluate((d) => d.scrollHeight - d.clientHeight), seccion).toBeLessThanOrEqual(1);
+    expect(await cortados(config), seccion).toEqual([]);
     altos.add(await config.evaluate((d) => Math.round(d.getBoundingClientRect().height)));
   }
   expect([...altos]).toHaveLength(1);
+  // El buscador deja solo lo que coincide (también por palabras que no están en el nombre).
+  await config.getByLabel('Buscar en la configuración').fill('microfono');
+  await expect(config.getByRole('tab')).toHaveText(['Audio']);
+  await config.getByLabel('Buscar en la configuración').fill('');
+  // Fondo Negro: pisa el teñido del color y queda guardado.
+  await config.getByRole('tab', { name: 'Apariencia' }).click();
+  await config.getByRole('radio', { name: /^Negro/ }).click();
+  expect(await a.evaluate(() => [document.documentElement.dataset.fondo, getComputedStyle(document.body).backgroundColor])).toEqual(['negro', 'rgb(0, 0, 0)']);
+  await config.getByRole('radio', { name: /^Normal/ }).click();
+  expect(await a.evaluate(() => document.documentElement.dataset.fondo)).toBeUndefined();
   await config.getByRole('button', { name: 'Guardar' }).click();
   await expect(config).toBeHidden();
 

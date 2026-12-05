@@ -2,7 +2,11 @@
   import CampoClave from './CampoClave.svelte';
   import { cerrarAfuera } from '../afuera';
   import { lleno } from '../rango';
-  import { User, Mic, Monitor, Bell, Palette, Trash2, Check, X, Keyboard, Camera, MicOff, Headphones, Music, MessageSquare, AtSign, Volume2, Info, Play, Mouse, Plus, Radio } from '@lucide/svelte';
+  import { User, Mic, Monitor, Bell, Palette, Trash2, Check, X, Keyboard, Camera, MicOff, Headphones, Music, MessageSquare, AtSign, Volume2, Info, Play, Mouse, Plus, Radio, Gauge, Search, Pencil, LogOut, ChevronRight, ArrowLeft, Clock, Languages, Sparkles } from '@lucide/svelte';
+  import Avatar from './Avatar.svelte';
+  import Apodo from './Apodo.svelte';
+  import Perfil from './Perfil.svelte';
+  import { NOVEDADES } from '../novedades';
   import { atajos, guardarAtajo, capturar, ESC, BOTONES_MOUSE, type Accion } from '../atajos.svelte';
   import { voz, vistaPrevia, dispositivos, elegirEntrada, elegirSalida, cambiarSupresion, cambiarSupresionFuerte, cambiarGanancia, cambiarCalidad } from '../voz.svelte';
   import ConfigCamara from './ConfigCamara.svelte';
@@ -12,7 +16,7 @@
   import MedidorMic from './MedidorMic.svelte';
   import Requisitos from './Requisitos.svelte';
   import Confirmar from './Confirmar.svelte';
-  import { TEMAS, aplicarModo, aplicarTema, modoGuardado, temaGuardado, type Modo } from '../tema';
+  import { TEMAS, aplicarModo, aplicarTema, aplicarFondo, modoGuardado, temaGuardado, fondoGuardado, type Modo, type Fondo } from '../tema';
   import { formatoHora, cambiarFormatoHora } from '../hora.svelte';
   import { pb } from '../pb';
   import { bloquear, bloqueados } from '../amigos.svelte';
@@ -22,13 +26,39 @@
   import { pedirCodigo, restablecer } from '../cuenta.svelte';
   import { errorClave, soloDigitos } from '../reglasCuenta';
 
-  // Configuración de la app, por solapas como las del grupo.
+  // Configuración de la app: secciones agrupadas en un menú al costado (en el celular, primero la lista y después la sección).
   let { cerrar }: { cerrar: () => void } = $props();
   let d: HTMLDialogElement;
   let error = $state('');
-  type Solapa = 'cuenta' | 'audio' | 'camara' | 'atajos' | 'transmision' | 'notificaciones' | 'apariencia';
+  type Solapa = 'cuenta' | 'audio' | 'camara' | 'atajos' | 'transmision' | 'notificaciones' | 'apariencia' | 'rendimiento';
+  type Seccion = { id: Solapa; texto: string; Icono: typeof User; claves: string };
+  // `claves`: otras palabras con las que se encuentra la sección en el buscador.
+  const GRUPOS: [string, Seccion[]][] = [
+    ['Usuario', [{ id: 'cuenta', texto: 'Mi cuenta', Icono: User, claves: 'correo mail contraseña clave bloqueados desactivar borrar' },
+      { id: 'notificaciones', texto: 'Notificaciones', Icono: Bell, claves: 'avisos mensajes menciones sonido' }]],
+    ['Voz y video', [{ id: 'audio', texto: 'Audio', Icono: Mic, claves: 'micrófono auriculares parlantes salida entrada ruido supresión volumen' },
+      { id: 'camara', texto: 'Cámara', Icono: Camera, claves: 'video fondo desenfoque espejo tono' },
+      { id: 'transmision', texto: 'Transmisión', Icono: Monitor, claves: 'pantalla calidad fps vista previa' },
+      { id: 'atajos', texto: 'Atajos', Icono: Keyboard, claves: 'teclas teclado mouse silenciar' }]],
+    ['App', [{ id: 'apariencia', texto: 'Apariencia', Icono: Palette, claves: 'tema color fondo negro oscuro hora idioma' },
+      { id: 'rendimiento', texto: 'Rendimiento', Icono: Gauge, claves: 'modo básico moderno animaciones' }]],
+  ];
+  const sinTildes = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  let busqueda = $state('');
+  // Atajos: solo en la app de escritorio (los ganchos de teclado y mouse son de Windows).
+  const grupos = $derived(GRUPOS.map(([g, xs]) => [g, xs.filter((x) => (x.id !== 'atajos' || esWindows)
+    && sinTildes(`${x.texto} ${x.claves}`).includes(sinTildes(busqueda.trim())))] as const).filter(([, xs]) => xs.length));
   let solapa = $state<Solapa>('cuenta');
+  const titulo = $derived(GRUPOS.flatMap(([, xs]) => xs).find((x) => x.id === solapa)!.texto);
+  let enSeccion = $state(false); // celular: viendo una sección (si no, la lista)
+  function ir(id: Solapa) { solapa = id; error = ''; enSeccion = true; }
+  // Editar perfil se abre encima de la configuración.
+  let dPerfil = $state<HTMLDialogElement>();
+  let editandoPerfil = $state(false);
+  const editarPerfil = () => { editandoPerfil = true; queueMicrotask(() => dPerfil?.showModal()); };
   let tema = $state(temaGuardado());
+  let fondo = $state<Fondo>(fondoGuardado());
+  const FONDOS = [['normal', 'Normal', 'Gris oscuro teñido con tu color.'], ['negro', 'Negro', 'Negro puro. Descansa la vista y en pantallas OLED gasta menos.']] as const;
   let modo = $state<Modo>(modoGuardado());
   const MODOS = [['basico', 'Básico', 'Estático y liviano: sin animaciones ni brillos. Rinde más mientras jugás y transmitís.'],
     ['moderno', 'Moderno', 'Sombras, brillos en tu color y animaciones cortas. Para PCs con resto.']] as const;
@@ -40,9 +70,6 @@
   let pctMic = $state(porcentajeDeDb(prefs.gananciaDb));
   let entrada = $state(prefs.entrada);
   $effect(() => { if (!d.open) d.showModal(); dispositivos().then((x) => (lista = x)).catch(() => (error = 'No se pudieron listar los dispositivos de audio.')); });
-  // Atajos: solo en la app de escritorio (los ganchos de teclado y mouse son de Windows).
-  const SOLAPAS = ([['cuenta', 'Cuenta', User], ['audio', 'Audio', Mic], ['camara', 'Cámara', Camera], ['atajos', 'Atajos', Keyboard], ['transmision', 'Transmisión', Monitor],
-    ['notificaciones', 'Notificaciones', Bell], ['apariencia', 'Apariencia y rendimiento', Palette]] as const).filter(([id]) => id !== 'atajos' || esWindows);
   const ACCIONES = [['silenciar', 'Silenciarme', 'Prende o apaga tu micrófono.', MicOff], ['ensordecer', 'Ensordecerme', 'Deja de escuchar a la sala (y te silencia).', Headphones],
     ['hablar', 'Pulsar para hablar', 'Estando silenciado, te escuchan mientras la mantenés apretada.', Mic],
     ['musica', 'Pausar la música', 'Para toda la sala, si tenés permiso para manejar la cola.', Music]] as const satisfies readonly (readonly [Accion, string, string, unknown])[];
@@ -113,13 +140,28 @@
   let escrito = $state('');
 </script>
 
-<dialog class="config" bind:this={d} oncancel={(e) => { if (asignando) e.preventDefault(); else cerrar(); }} onclose={cerrar} use:cerrarAfuera>
-  <div class="cabecera-modal"><h2>Configuración</h2><button class="icono cerrar-modal" aria-label="Cerrar" title="Cerrar (Esc)" onclick={() => d.close()}><X size={20} strokeWidth={1.75} /></button></div>
-  <div class="solapas" role="tablist">
-    {#each SOLAPAS as [id, texto, Icono] (id)}
-      <button role="tab" class="plano" aria-selected={solapa === id} onclick={() => { solapa = id; error = ''; }}><Icono size={16} strokeWidth={1.75} />{texto}</button>
-    {/each}
-  </div>
+<dialog class="config config-app" class:en-seccion={enSeccion} bind:this={d} oncancel={(e) => { if (asignando) e.preventDefault(); else cerrar(); }} onclose={cerrar} use:cerrarAfuera>
+  <aside class="lado">
+    <div class="cabecera-lista"><h2>Configuración</h2><button class="icono cerrar-modal" aria-label="Cerrar" onclick={() => d.close()}><X size={20} strokeWidth={1.75} /></button></div>
+    {#if u}<div class="yo"><Avatar usuario={u} tam={40} /><span class="quien"><strong><Apodo nombre={u.name || u.username} fuente={u.fuente} /></strong>
+      <button class="plano editar-perfil" onclick={editarPerfil}>Editar perfil<Pencil size={12} strokeWidth={2} /></button></span></div>{/if}
+    <label class="buscar"><Search size={15} strokeWidth={1.75} /><input type="search" bind:value={busqueda} placeholder="Buscar" aria-label="Buscar en la configuración" /></label>
+    <div class="secciones"><div role="tablist" aria-orientation="vertical" aria-label="Secciones">
+      {#each grupos as [g, xs] (g)}
+        <h4>{g}</h4>
+        {#each xs as x (x.id)}
+          <button role="tab" class="plano" aria-selected={solapa === x.id} onclick={() => ir(x.id)}><x.Icono size={17} strokeWidth={1.75} /><span>{x.texto}</span><ChevronRight class="chev" size={16} strokeWidth={1.75} /></button>
+        {/each}
+      {:else}<p class="nada">No hay nada con «{busqueda}».</p>
+      {/each}</div>
+      <hr /><button class="plano salir" onclick={salir}><LogOut size={17} strokeWidth={1.75} /><span>Cerrar sesión</span></button>
+    </div>
+    <small class="version num">Thunderop {NOVEDADES[0]?.version}</small>
+  </aside>
+  <div class="cuerpo">
+  <div class="cabecera-modal"><button class="icono volver" aria-label="Volver a la lista" onclick={() => (enSeccion = false)}><ArrowLeft size={20} strokeWidth={1.75} /></button>
+    <h2>{titulo}</h2><button class="icono cerrar-modal" aria-label="Cerrar" title="Cerrar (Esc)" onclick={() => d.close()}><X size={20} strokeWidth={1.75} /></button></div>
+  <div class="contenido">
   {#if error}<p role="alert">{error}</p>{/if}
 
   {#if solapa === 'cuenta' && u}
@@ -279,12 +321,12 @@
       </div>
       <div class="col">
         <h3>Así se ve</h3>
-        <div class="ejemplo" aria-hidden="true"><span class="av"></span><span><strong>Lauta · #general</strong><span>@{u?.username ?? 'vos'} ¿te sumás a una?</span><small>Thunderop · ahora</small></span></div>
+        <div class="ejemplo" aria-hidden="true"><span class="av"></span><span><strong>Usuario 1 · #general</strong><span>@usuario2 ¿te sumás a una?</span><small>Thunderop · ahora</small></span></div>
         <button onclick={() => void probarNotificacion()}><Play size={15} strokeWidth={1.75} />Probar una notificación</button>
       </div>
     </section>
 
-  {:else if solapa === 'apariencia'}
+  {:else if solapa === 'rendimiento'}
     <section>
       <h3>Modo visual</h3>
       <div class="modos" role="radiogroup" aria-label="Modo visual">
@@ -297,8 +339,25 @@
         {/each}
       </div>
     </section>
+    <div class="filas">
+      <div class="fila-op"><span class="ic"><Sparkles size={18} strokeWidth={1.75} /></span><span class="txt">Movimiento<small>Si en Windows desactivás «Efectos de animación», el modo Moderno deja de animar.</small></span></div>
+    </div>
+
+  {:else if solapa === 'apariencia'}
     <section>
-      <h3>Color de la app</h3>
+      <h3>Fondo</h3>
+      <div class="modos" role="radiogroup" aria-label="Fondo">
+        {#each FONDOS as [id, nombre, texto] (id)}
+          <button class="plano modo" role="radio" aria-checked={fondo === id} onclick={() => { fondo = id; aplicarFondo(id); }}>
+            <span class="mini-fondo {id}" aria-hidden="true"><span></span><span><i></i><i></i></span></span>
+            <strong>{nombre}</strong><small>{texto}</small>
+            {#if fondo === id}<span class="tilde"><Check size={14} strokeWidth={2.5} /></span>{/if}
+          </button>
+        {/each}
+      </div>
+    </section>
+    <section>
+      <h3>Color</h3>
       <div class="temas" role="radiogroup" aria-label="Color de la app">
         {#each TEMAS as t (t.id)}
           <button class="plano tema" role="radio" aria-checked={tema === t.id} onclick={() => { tema = t.id; aplicarTema(t.id); }}>
@@ -306,18 +365,25 @@
         {/each}
       </div>
     </section>
-    <section>
-      <div class="item"><span>Idioma</span><span class="pronto">Español · otros próximamente</span></div>
-      <div class="item"><span>Formato de hora</span>
+    <div class="filas">
+      <div class="fila-op"><span class="ic"><Clock size={18} strokeWidth={1.75} /></span><span class="txt">Formato de hora<small>Ejemplo: {formatoHora.h24 ? '21:41' : '9:41 p. m.'}</small></span>
         <span class="opciones" role="radiogroup" aria-label="Formato de hora">
           <button class="plano" role="radio" aria-checked={formatoHora.h24} onclick={() => cambiarFormatoHora(true)}>24 h</button>
           <button class="plano" role="radio" aria-checked={!formatoHora.h24} onclick={() => cambiarFormatoHora(false)}>12 h</button>
         </span></div>
-      <div class="item"><span>Movimiento</span><span class="pronto">Si en Windows desactivás «Efectos de animación», el modo Moderno deja de animar.</span></div>
-    </section>
+      <div class="fila-op"><span class="ic"><Languages size={18} strokeWidth={1.75} /></span><span class="txt">Idioma<small>Español · otros próximamente</small></span></div>
+    </div>
   {/if}
+  </div>
   <!-- Todo se guarda al cambiarlo; el botón confirma y cierra (lo pidieron para quedarse tranquilos). -->
   <div class="pie-modal"><button class="primario" onclick={() => d.close()}>Guardar</button></div>
+  </div>
+</dialog>
+
+<dialog class="editar" bind:this={dPerfil} onclose={() => (editandoPerfil = false)} use:cerrarAfuera>
+  <div class="cabecera-modal"><h2>Mi perfil</h2>
+    <button class="icono cerrar-modal" aria-label="Cerrar" title="Cerrar (Esc)" onclick={() => dPerfil?.close()}><X size={20} strokeWidth={1.75} /></button></div>
+  {#if editandoPerfil}<Perfil />{/if}
 </dialog>
 
 <style>
@@ -325,9 +391,66 @@
   .modo-ruido label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; color: var(--texto); cursor: help; }
   .modo-ruido small { color: var(--tenue); }
   h3 { margin: 0; }
-  .pie-modal { position: sticky; bottom: -24px; display: flex; justify-content: flex-end; margin: auto -24px -24px; padding: 10px 24px 12px;
-    background: var(--panel); border-top: 1px solid var(--borde); }
-  @media (max-width: 768px) { .pie-modal { bottom: calc(-16px - env(safe-area-inset-bottom)); margin: auto -16px calc(-16px - env(safe-area-inset-bottom)); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); } }
+  /* Menú al costado + sección. Alto fijo (no salta al cambiar de sección); lo que no entra scrollea adentro de la sección. */
+  .config-app { width: min(1000px, 96vw); height: min(700px, calc(100vh - 32px)); padding: 0; overflow: hidden; }
+  .config-app[open] { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 0; }
+  .lado { display: flex; flex-direction: column; min-height: 0; background: var(--fondo); border-right: 1px solid var(--borde); }
+  .cabecera-lista { display: none; }
+  .yo { display: flex; align-items: center; gap: 10px; padding: 18px 16px 12px; min-width: 0; }
+  .quien { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+  .quien strong { max-width: 100%; font-size: 14.5px; overflow-wrap: anywhere; }
+  .editar-perfil { gap: 4px; padding: 0; font-size: 12.5px; color: var(--tenue); }
+  .editar-perfil:hover:not(:disabled) { background: none; color: var(--acento-texto); }
+  .buscar { flex-direction: row; align-items: center; gap: 8px; margin: 2px 12px 6px; padding: 0 10px; height: 34px; color: var(--apagado);
+    background: var(--hondo); border: 1px solid var(--borde-fuerte); border-radius: var(--radio); }
+  .buscar:focus-within { border-color: var(--acento); }
+  .buscar :global(svg) { flex: none; }
+  .buscar input { flex: 1; min-width: 0; padding: 0; height: 100%; background: none; border: 0; font-size: 13.5px; }
+  .buscar input::-webkit-search-cancel-button { filter: grayscale(1); }
+  .secciones { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 10px 12px; scrollbar-width: thin; }
+  .secciones h4 { margin: 14px 8px 4px; font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--apagado); }
+  .secciones h4:first-child { margin-top: 4px; }
+  .secciones button { width: 100%; justify-content: flex-start; gap: 10px; min-height: 36px; padding: 6px 10px; font-size: 14px; color: var(--tenue); text-align: left; }
+  .secciones button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .secciones button[aria-selected='true'], .secciones button[aria-selected='true']:hover:not(:disabled) { color: var(--texto); font-weight: 600; background: var(--acento-suave); box-shadow: inset 3px 0 var(--acento); }
+  .secciones button[aria-selected='true'] :global(svg) { color: var(--acento-texto); }
+  .secciones :global(.chev) { display: none; }
+  .secciones hr { margin: 10px 8px; border: 0; border-top: 1px solid var(--borde); }
+  .secciones .salir { color: var(--peligro); }
+  .nada { margin: 8px; color: var(--apagado); font-size: 13px; overflow-wrap: anywhere; }
+  .version { margin: 0; padding: 10px 18px 12px; border-top: 1px solid var(--borde); color: var(--apagado); font-size: 11.5px; }
+  .cuerpo { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .cuerpo .cabecera-modal { padding: 20px 24px 12px; }
+  .cuerpo .cabecera-modal h2 { flex: 1; min-width: 0; }
+  .volver { display: none; }
+  .contenido { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 4px 24px 24px; }
+  .pie-modal { display: flex; justify-content: flex-end; padding: 10px 24px 12px; border-top: 1px solid var(--borde); }
+  /* Celular: pantalla completa; primero la lista de secciones y, al tocar una, la sección con una flecha para volver. */
+  @media (max-width: 768px) {
+    .config-app { width: 100vw; height: 100dvh; }
+    .config-app[open] { grid-template-columns: minmax(0, 1fr); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+    .config-app.en-seccion .lado, .config-app:not(.en-seccion) .cuerpo { display: none; }
+    .cabecera-lista { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 4px; }
+    .cabecera-lista h2 { font-size: 20px; font-weight: 700; }
+    .lado { border-right: 0; }
+    .secciones { padding: 4px 12px 16px; }
+    .secciones button, .secciones button[aria-selected='true'], .secciones button[aria-selected='true']:hover:not(:disabled) { min-height: 48px; font-size: 15px; font-weight: 450; color: var(--texto); background: none; box-shadow: none; }
+    .secciones :global(svg) { color: var(--acento-texto); }
+    .secciones :global(.chev) { display: block; color: var(--apagado); }
+    .cuerpo .cabecera-modal { padding: 16px 16px 8px; justify-content: flex-start; }
+    .volver { display: grid; margin-left: -8px; }
+    .contenido { padding: 4px 16px 16px; }
+    .pie-modal { padding: 12px 16px; }
+  }
+  .editar { width: min(680px, 94vw); max-width: none; padding: 20px 24px 24px; }
+  .editar[open] { display: flex; flex-direction: column; gap: 16px; }
+  .mini-fondo { display: grid; grid-template-columns: 28% 1fr; height: 80px; border-radius: var(--radio-menu); overflow: hidden; border: 1px solid var(--borde); }
+  .mini-fondo > span:first-child { background: color-mix(in srgb, var(--acento) 7%, #16171c); }
+  .mini-fondo > span:last-child { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 10px; background: color-mix(in srgb, var(--acento) 5%, #0f1014); }
+  .mini-fondo i { height: 7px; border-radius: 4px; background: rgb(255 255 255 / .12); }
+  .mini-fondo i:last-child { width: 60%; }
+  .mini-fondo.negro > span:first-child { background: #070708; }
+  .mini-fondo.negro > span:last-child { background: #000; }
   section { display: flex; flex-direction: column; gap: 12px; }
   form { display: flex; flex-direction: column; gap: 10px; max-width: 360px; }
   .casilla { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -352,7 +475,7 @@
   :global([data-modo='moderno']) .muestra { transition: transform 180ms var(--curva-salida); }
   :global([data-modo='moderno']) .tema:hover .muestra { transform: translateY(-2px); }
   .modos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .modo { position: relative; flex-direction: column; align-items: stretch; gap: 4px; padding: 12px; text-align: left; white-space: normal;
+  .modo { position: relative; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; padding: 12px; text-align: left; white-space: normal;
     background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); }
   .modo:hover:not(:disabled) { background: var(--superficie); border-color: var(--borde-fuerte); }
   .modo[aria-checked='true'] { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento), var(--brillo); }
@@ -391,7 +514,6 @@
   .cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   @media (max-width: 768px) { .cuatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tres { grid-template-columns: minmax(0, 1fr); } }
-  .calidad { justify-content: flex-start; }
   .modo.calidad strong { margin-top: 0; font-size: 17px; }
   .fps { font-size: 12px; font-weight: 600; color: var(--acento-texto); }
   .mini-previa { display: grid; gap: 4px; height: 64px; padding: 6px; background: var(--hondo); border-radius: var(--radio-menu); }

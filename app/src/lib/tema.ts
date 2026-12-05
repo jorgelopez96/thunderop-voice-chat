@@ -19,6 +19,19 @@ export function aplicarTema(id: string) {
   try { localStorage.setItem('dm.tema', id); } catch { /* sin almacenamiento: dura esta sesión */ }
 }
 
+// Fondo, por dispositivo (`localStorage['dm.fondo']`): el teñido del color (normal) o negro puro. Va aparte del color.
+export type Fondo = 'normal' | 'negro';
+
+export function fondoGuardado(): Fondo {
+  try { return localStorage.getItem('dm.fondo') === 'negro' ? 'negro' : 'normal'; } catch { return 'normal'; }
+}
+
+export function aplicarFondo(f: Fondo) {
+  if (f === 'negro') document.documentElement.dataset.fondo = 'negro';
+  else delete document.documentElement.dataset.fondo;
+  try { localStorage.setItem('dm.fondo', f); } catch { /* sin almacenamiento: dura esta sesión */ }
+}
+
 // Modo visual, por dispositivo (`localStorage['dm.modo']`): básico (estático, para PCs justas) o moderno
 // (sombras, brillos y animaciones; las reglas viven bajo [data-modo='moderno'] en app.css y las vistas).
 export type Modo = 'basico' | 'moderno';

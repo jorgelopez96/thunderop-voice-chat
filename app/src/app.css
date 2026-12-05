@@ -84,6 +84,9 @@
   --hondo: #0E0A0C; --fondo: #130E11; --panel: #1C1519; --superficie: #20181D; --elevado: #251B21; --elevado-2: #2E242A; }
 :root[data-tema='grafito'] { --acento: #A5ABBD; --acento-texto: #CDD1DC;
   --hondo: #0A0A0A; --fondo: #101010; --panel: #181818; --superficie: #1C1C1C; --elevado: #202020; --elevado-2: #292929; }
+/* Fondo Negro (Configuración → Apariencia): pisa los fondos teñidos de cualquier color; el acento queda. Va después de los temas. */
+:root[data-fondo='negro'] { --hondo: #000; --fondo: #000; --panel: #070708; --superficie: #0F0F11; --elevado: #141416; --elevado-2: #222226;
+  --borde: rgb(255 255 255 / .08); --borde-fuerte: rgb(255 255 255 / .14); }
 
 @media (prefers-reduced-motion: reduce) {
   :root { --dur-rapida: 0ms; --dur-media: 0ms; --dur-lenta: 0ms; }

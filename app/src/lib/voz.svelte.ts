@@ -1011,6 +1011,8 @@ if (import.meta.env.DEV) {
     camara: () => { const t = camPrevia ?? camPublicada(); return t ? { trasera: voz.camTrasera, facingMode: t.constraints.facingMode } : null; },
     pistasCamara: () => [camPrevia, camPublicada()].filter((t) => t && t.mediaStreamTrack?.readyState === 'live').length,
     webAudioMix: () => !!room?.options.webAudioMix,
+    // Cuánto procesador usa el filtro fuerte: > 0 cuando el modelo ya procesó cuadros en el hilo de audio.
+    cargaDfn: async () => (await import('./ruido')).cargaDfn.porcentaje,
     // Volumen al que suena el micrófono de cada uno ahora mismo (sin rampa: la sordera corta de una).
     ganancias: () => Object.fromEntries([...room?.remoteParticipants.values() ?? []].map((p) =>
       [p.name || p.identity, (p.getTrackPublication(lk.Track.Source.Microphone)?.track as { gainNode?: GainNode } | undefined)?.gainNode?.gain.value])),
