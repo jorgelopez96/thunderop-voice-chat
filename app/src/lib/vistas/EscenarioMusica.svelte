@@ -51,16 +51,22 @@
         <div class="pista"><span style="transform:scaleX({pct / 100})"></span></div>
         <small class="num">{dur ? reloj(dur) : '–'}</small>
       </div>
+      <!-- Pausa justo al centro (debajo de la tapa), mezclar y saltar a los costados; el volumen aparte, contra el borde derecho de la barra. -->
       <div class="controles">
-        {#if puedoCola}
-          <button class="icono" onclick={mezclarCola} disabled={esperando.length < 2} aria-label="Mezclar la cola" title="Mezclar la cola (para todos)"><Shuffle size={18} strokeWidth={1.75} /></button>
-          <button class="redondo" onclick={() => (musica.pausado ? reanudar() : pausar())} aria-label={musica.pausado ? 'Reanudar' : 'Pausar'} title={musica.pausado ? 'Reanudar (para todos)' : 'Pausar (para todos)'}>
-            {#if musica.pausado}<Play size={22} strokeWidth={1.75} />{:else}<Pause size={22} strokeWidth={1.75} />{/if}</button>
-          <button class="icono" onclick={saltar} disabled={!esperando.length} aria-label="Saltar" title={esperando.length ? 'Pasar a la siguiente (para todos)' : 'No hay otra canción en la cola'}><SkipForward size={18} strokeWidth={1.75} /></button>
-        {/if}
-        <button class="icono" onclick={mutear} aria-label={vol ? 'Silenciar música' : 'Activar música'} title={vol ? 'Silenciar música' : 'Activar música'}>
-          {#if vol}<Volume2 size={18} strokeWidth={1.75} />{:else}<VolumeX size={18} strokeWidth={1.75} />{/if}</button>
-        <input type="range" min="0" max="100" step="5" bind:value={vol} style={lleno(vol, 0, 100)} aria-label="Volumen de la música" oninput={() => volumenMusica(vol)} />
+        <span></span>
+        <div class="medio">
+          {#if puedoCola}
+            <button class="icono" onclick={mezclarCola} disabled={esperando.length < 2} aria-label="Mezclar la cola" title="Mezclar la cola (para todos)"><Shuffle size={18} strokeWidth={1.75} /></button>
+            <button class="redondo" onclick={() => (musica.pausado ? reanudar() : pausar())} aria-label={musica.pausado ? 'Reanudar' : 'Pausar'} title={musica.pausado ? 'Reanudar (para todos)' : 'Pausar (para todos)'}>
+              {#if musica.pausado}<Play size={22} strokeWidth={1.75} />{:else}<Pause size={22} strokeWidth={1.75} />{/if}</button>
+            <button class="icono" onclick={saltar} disabled={!esperando.length} aria-label="Saltar" title={esperando.length ? 'Pasar a la siguiente (para todos)' : 'No hay otra canción en la cola'}><SkipForward size={18} strokeWidth={1.75} /></button>
+          {/if}
+        </div>
+        <div class="volumen">
+          <button class="icono" onclick={mutear} aria-label={vol ? 'Silenciar música' : 'Activar música'} title={vol ? 'Silenciar música' : 'Activar música'}>
+            {#if vol}<Volume2 size={18} strokeWidth={1.75} />{:else}<VolumeX size={18} strokeWidth={1.75} />{/if}</button>
+          <input type="range" min="0" max="100" step="5" bind:value={vol} style={lleno(vol, 0, 100)} aria-label="Volumen de la música" oninput={() => volumenMusica(vol)} />
+        </div>
       </div>
     {:else}
       <div class="tapa vacia"><Music size={56} strokeWidth={1.25} /></div>
@@ -87,14 +93,17 @@
   .pista { flex: 1; height: 4px; border-radius: 999px; background: var(--elevado-2); overflow: hidden; }
   .pista span { display: block; height: 100%; background: var(--acento); transform-origin: left; }
   :global([data-modo='moderno']) .pista span { transition: transform .5s linear; }
-  .controles { display: flex; align-items: center; gap: 8px; }
-  .controles input { width: 90px; padding: 0; background: none; border: 0; }
+  .controles { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; width: min(400px, 100%); }
+  .medio { display: flex; align-items: center; gap: 14px; }
+  .volumen { justify-self: end; display: flex; align-items: center; gap: 4px; }
+  .volumen input { width: 70px; padding: 0; background: none; border: 0; }
   .redondo { width: 48px; height: 48px; padding: 0; border-radius: 50%; background: var(--texto); color: var(--fondo); border: 0; }
   .redondo:hover:not(:disabled) { background: #fff; }
   .columna { min-height: 0; display: flex; flex-direction: column; padding: 12px; background: var(--fondo); border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); }
   /* Angosto (celular, o con el chat abierto): lo que suena arriba en una fila y la columna abajo. */
   @container (max-width: 820px) {
-    .cuerpo { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+    /* minmax(0, …): sin eso los títulos largos (nowrap) ensanchaban la columna y la pantalla se corría de costado. */
+    .cuerpo { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
     .ahora { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; grid-template-areas: 'tapa info achicar' 'tapa progreso progreso' 'controles controles controles';
       gap: 4px 12px; padding: 0; justify-items: start; }
     .achicar { position: static; grid-area: achicar; }
@@ -104,7 +113,9 @@
     .info strong { font-size: 15px; }
     .info span { font-size: 12.5px; }
     .progreso { grid-area: progreso; width: 100%; }
-    .controles { grid-area: controles; justify-self: center; }
+    .controles { grid-area: controles; width: 100%; }
     .redondo { width: 40px; height: 40px; }
   }
+  /* Celular: el volumen queda solo como silenciar (el del teléfono hace el resto). */
+  @container (max-width: 480px) { .volumen input { display: none; } }
 </style>

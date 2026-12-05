@@ -10,6 +10,7 @@
   import { grupos } from '../grupos.svelte';
   import { voz } from '../voz.svelte';
   import { leerPrefs } from '../prefs';
+  import { irALaLlamada, viendoLaLlamada } from '../navMovil.svelte';
 
   // Píldora de lo que suena (en el dock; en el celular, abajo de la sala). El título abre la vista grande; con ella abierta, la píldora no se ve.
 
@@ -33,10 +34,10 @@
   const detalle = $derived(`${musica.actual?.titulo}${quien ? ` · la puso ${quien}` : ''}${enCola ? ` · ${enCola} en cola` : ''} · ${mmss(p.t)}${p.dur ? ` / ${mmss(p.dur)}` : ''}`);
 </script>
 
-{#if musica.actual && !musica.grande}
+{#if musica.actual && !(musica.grande && viendoLaLlamada())}
   <div class="barra" aria-label="Ahora suena">
     <span class="icono-musica"><Music size={15} strokeWidth={1.75} /></span>
-    <button class="titulo" onclick={() => (musica.grande = true)} title="{detalle} · Abrir Música"><strong>{musica.actual.titulo}</strong>{#if extra}<small class="num"> · {extra}</small>{/if}</button>
+    <button class="titulo" onclick={() => { musica.grande = true; irALaLlamada(); }} title="{detalle} · Abrir Música"><strong>{musica.actual.titulo}</strong>{#if extra}<small class="num"> · {extra}</small>{/if}</button>
     {#if puedoCola}<button class="icono" onclick={() => (musica.pausado ? reanudar() : pausar())} aria-label={musica.pausado ? 'Reanudar' : 'Pausar'} title={musica.pausado ? 'Reanudar' : 'Pausar'}>
       {#if musica.pausado}<Play size={16} strokeWidth={1.75} />{:else}<Pause size={16} strokeWidth={1.75} />{/if}</button>
     <button class="icono" onclick={saltar} disabled={!enCola} aria-label="Saltar" title={enCola ? 'Pasar a la siguiente (para todos)' : 'No hay otra canción en la cola'}><SkipForward size={16} strokeWidth={1.75} /></button>{/if}

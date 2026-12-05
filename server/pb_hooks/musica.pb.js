@@ -37,6 +37,16 @@ routerAdd("POST", "/api/musica/emparejar", (e) => {
   return e.json(200, { canciones });
 }, $apis.requireAuth("users"));
 
+// Letra del tema que suena: cada uno la pide cuando cambia el tema (no se guarda; LRCLIB y YT Music responden rápido).
+routerAdd("GET", "/api/musica/letra", (e) => {
+  const q = e.request.url.query();
+  const titulo = String(q.get("titulo") || "").trim().slice(0, 200);
+  if (!titulo) throw new BadRequestError("Falta el título.");
+  return e.json(200, require(`${__hooks}/ytmusic.js`).letra({
+    titulo, artista: String(q.get("artista") || "").slice(0, 200), duracionS: Number(q.get("duracionS")) || 0, videoId: String(q.get("videoId") || ""),
+  }));
+}, $apis.requireAuth("users"));
+
 // Solo lectura: estado actual (null si la sala nunca tuvo música) y la hora del servidor, para que el cliente mida su desfase.
 routerAdd("GET", "/api/rooms/{id}/musica", (e) => {
   const lk = require(`${__hooks}/livekit.js`);

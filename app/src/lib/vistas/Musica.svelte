@@ -7,19 +7,20 @@
     type Tema, type Spotify } from '../musica/musica.svelte';
   import { resumen, reloj, largo } from '../musica/tiempos';
   import Confirmar from './Confirmar.svelte';
+  import Letra from './Letra.svelte';
   import { idDeLista, videosDeLista, conTitulos, mezclar, mover, esSpotify, esYoutube } from '../musica/lista';
   import { voz } from '../voz.svelte';
   import { foto } from '../foto';
   import { pantalla } from '../plataforma.svelte';
   import { mensajeError } from '../sesion.svelte';
 
-  // Columna de la vista grande de Música: pestaña Buscar (texto, o link de YouTube o Spotify) y pestaña Cola.
+  // Columna de la vista grande de Música: pestañas Buscar (texto, o link de YouTube o Spotify), Cola y Letra.
   // Agregar pide "agregarMusica"; ordenar, quitar, vaciar y Poner ahora, "cola" (permisos.ts). Sin permiso, solo se ve.
   const puedoAgregar = $derived(puedoEnLaLlamada('agregarMusica'));
   const puedoCola = $derived(puedoEnLaLlamada('cola'));
   const listo = $derived(!!voz.salaId && !voz.conectando);
 
-  let pestana = $state<'buscar' | 'cola'>('buscar');
+  let pestana = $state<'buscar' | 'cola' | 'letra'>('buscar');
   let texto = $state('');
   const t = $derived(texto.trim());
   const tipo = $derived(esSpotify(t) ? 'spotify' : esYoutube(t) ? 'youtube' : 'texto');
@@ -140,6 +141,7 @@
   <div class="pestanas" role="tablist" aria-label="Música">
     <button role="tab" aria-selected={pestana === 'buscar'} class:on={pestana === 'buscar'} onclick={() => (pestana = 'buscar')}>Buscar</button>
     <button role="tab" aria-selected={pestana === 'cola'} class:on={pestana === 'cola'} onclick={() => (pestana = 'cola')}>Cola{r.temas ? ` · ${r.temas}` : ''}</button>
+    <button role="tab" aria-selected={pestana === 'letra'} class:on={pestana === 'letra'} onclick={() => (pestana = 'letra')}>Letra</button>
   </div>
 
   {#if pestana === 'buscar'}
@@ -191,6 +193,8 @@
       <p class="tenue vacio">Escribí el nombre de un tema o de un artista. Solo aparecen canciones de YT Music, nada de videos sueltos.</p>
     {/if}
 
+  {:else if pestana === 'letra'}
+    <Letra />
   {:else}
     {#if r.temas}
       <div class="resumen">
@@ -219,8 +223,8 @@
             <span class="tiempos"><span class="dur">{c.duracionS ? reloj(c.duracionS) : '–'}</span>
               <small>{c.estado === 'sonando' ? 'sonando' : en != null ? `en ${reloj(en)}` : ''}</small></span>
             {#if puedoCola && i >= 0 && movibles.length > 1 && pantalla.movil}
-              <button class="icono chica" data-paso="-1" disabled={i === 0} aria-label={`Subir ${c.titulo}`} title="Subir" onclick={() => correr(c.id, -1)}><ChevronUp size={14} strokeWidth={1.75} /></button>
-              <button class="icono chica" data-paso="1" disabled={i === movibles.length - 1} aria-label={`Bajar ${c.titulo}`} title="Bajar" onclick={() => correr(c.id, 1)}><ChevronDown size={14} strokeWidth={1.75} /></button>
+              <span class="flechas"><button class="icono chica" data-paso="-1" disabled={i === 0} aria-label={`Subir ${c.titulo}`} title="Subir" onclick={() => correr(c.id, -1)}><ChevronUp size={14} strokeWidth={1.75} /></button>
+              <button class="icono chica" data-paso="1" disabled={i === movibles.length - 1} aria-label={`Bajar ${c.titulo}`} title="Bajar" onclick={() => correr(c.id, 1)}><ChevronDown size={14} strokeWidth={1.75} /></button></span>
             {/if}
             {#if puedoCola && c.estado !== 'error'}<button class="icono chica" aria-label={`Quitar ${c.titulo}`} title="Quitar" onclick={() => quitar(c.id)}><X size={14} strokeWidth={1.75} /></button>{/if}
           </li>
@@ -270,6 +274,9 @@
   .agarre { flex: none; display: grid; color: var(--apagado); }
   .icono { flex: none; min-width: 30px; min-height: 30px; }
   .icono.chica { min-width: 26px; min-height: 26px; }
+  /* Celular: subir y bajar una arriba de la otra, para que el título no quede en tres letras. */
+  .flechas { flex: none; display: flex; flex-direction: column; }
+  .flechas .icono.chica { min-height: 24px; height: 24px; }
   .chico { padding: 4px 8px; font-size: 13px; white-space: nowrap; }
   .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 11px; margin-right: 6px; }
   .eq i { width: 3px; height: 100%; background: var(--acento); border-radius: 1px; transform-origin: bottom; }

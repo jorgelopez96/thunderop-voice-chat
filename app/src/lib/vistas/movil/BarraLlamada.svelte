@@ -1,18 +1,13 @@
 <script lang="ts">
   import { Mic, MicOff, PhoneOff } from '@lucide/svelte';
   import { voz, alternarMute, salirVoz } from '../../voz.svelte';
-  import { grupoActual } from '../../grupos.svelte';
-  import { navMovil } from '../../navMovil.svelte';
+  import { irALaLlamada } from '../../navMovil.svelte';
 
   // Celular: la llamada mientras mirás otra pantalla. Tocarla vuelve a la sala.
-  function volver() {
-    navMovil.irASala = true;
-    if (grupoActual.id !== voz.grupoId) grupoActual.id = voz.grupoId;
-  }
 </script>
 
 <div class="barra-llamada">
-  <button class="plano volver" aria-label="Volver a la llamada" onclick={volver}>
+  <button class="plano volver" aria-label="Volver a la llamada" onclick={irALaLlamada}>
     <span class="punto"></span><span class="texto"><strong>{voz.salaNombre}</strong><small class="num">{voz.participantes.length} en voz</small></span>
   </button>
   <button class="icono" class:apagado={voz.muteado} aria-label={voz.muteado ? 'Activar micrófono' : 'Silenciarme'} onclick={alternarMute}>

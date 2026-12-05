@@ -133,6 +133,12 @@ test('buscador, Poner ahora, tiempos de la cola y link de Spotify', async ({ bro
   for (const p of [a, b]) await expect.poll(() => videoId(p), { timeout: 5000 }).toBe('ualhXejakgA');
   await expect(actual(b)).toHaveText('Guitarras Blancas');
 
+  // Letra: con tiempos, la línea que suena resaltada (el stub de LRCLIB arranca en 0:00).
+  await a.getByRole('tab', { name: 'Letra' }).click();
+  await expect(a.getByRole('region', { name: 'Letra' }).locator('li.ya')).toHaveText('Primera línea de prueba', { timeout: 10_000 });
+  await a.screenshot({ path: 'test-results/z-musica-letra.png' });
+  await a.getByRole('tab', { name: 'Buscar' }).click();
+
   // Un link de Spotify: muestra la lista antes de agregar. Ninguno de sus temas está en el stub de YT Music.
   await campo.fill('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M');
   await expect(a.getByText('Today’s Top Hits')).toBeVisible({ timeout: 10_000 });
@@ -145,4 +151,11 @@ test('buscador, Poner ahora, tiempos de la cola y link de Spotify', async ({ bro
   await a.getByRole('button', { name: 'Achicar' }).click();
   await expect(a.locator('footer.dock').getByLabel('Ahora suena')).toContainText(/1 en cola · quedan \d+ min/);
   await expect(a.locator('section.voz .franja.tira')).toHaveCount(0);
+
+  // Desde Inicio, el botón de Música lleva a la sala con la vista grande.
+  await a.getByRole('button', { name: 'Inicio' }).click();
+  await expect(a.locator('section.voz')).toHaveCount(0);
+  await a.getByRole('button', { name: 'Música', exact: true }).click();
+  await expect(a.getByRole('region', { name: 'Ahora suena' })).toBeVisible();
+  await expect(a.getByRole('button', { name: 'Música', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

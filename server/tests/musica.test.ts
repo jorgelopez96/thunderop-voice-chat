@@ -9,6 +9,7 @@ import { startPocketBase, type Harness } from './harness';
 // YT Music arranca caído (`ytModo`) para que los tests de siempre sigan por oEmbed.
 let modo: 'ok' | 'falla' = 'ok';
 let ytModo: 'ok' | 'falla' = 'falla';
+let lrcModo: 'ok' | 'falla' = 'falla'; // LRCLIB (/lrc/search) para las letras
 const fixture = (f: string) => readFileSync(join(__dirname, 'fixtures', 'musica', f), 'utf8');
 let oembed: Server;
 let h: Harness;
@@ -17,7 +18,16 @@ beforeAll(async () => {
     const ruta = new URL(req.url!, 'http://x').pathname;
     if (ruta.startsWith('/yt/')) {
       if (ytModo === 'falla') { res.writeHead(500).end(); return; }
+      if (ruta === '/yt/browse') {
+        res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ contents: { musicDescriptionShelfRenderer: { description: { runs: [{ text: 'Letra de YT Music\nsin tiempos' }] } } } }));
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(fixture(ruta === '/yt/search' ? 'ytm-buscar.json' : 'ytm-video.json'));
+      return;
+    }
+    if (ruta === '/lrc/search') {
+      if (lrcModo === 'falla') { res.writeHead(500).end(); return; }
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(fixture('lrclib-buscar.json'));
       return;
     }
     if (ruta.startsWith('/embed/')) {
@@ -32,7 +42,7 @@ beforeAll(async () => {
   await new Promise<void>((ok) => oembed.listen(0, '127.0.0.1', ok));
   const { port } = oembed.address() as { port: number };
   h = await startPocketBase({ env: { YOUTUBE_OEMBED: `http://127.0.0.1:${port}/oembed`, YTMUSIC_API: `http://127.0.0.1:${port}/yt`,
-    SPOTIFY_EMBED: `http://127.0.0.1:${port}/embed` } });
+    SPOTIFY_EMBED: `http://127.0.0.1:${port}/embed`, LRCLIB_API: `http://127.0.0.1:${port}/lrc` } });
 });
 afterAll(async () => {
   await h.stop();
@@ -278,6 +288,35 @@ describe('música', () => {
 
   describe('YT Music y Spotify', () => {
     const conYt = async (f: () => Promise<void>) => { ytModo = 'ok'; try { await f(); } finally { ytModo = 'falla'; } };
+
+    describe('letras', () => {
+      const tema = { titulo: 'Never Gonna Give You Up (Remastered 2022)', artista: 'Rick Astley', duracionS: '214', videoId: 'dQw4w9WgXcQ' };
+      const letra = (b: any, q: object = tema) => b.send('/api/musica/letra', { query: q });
+
+      it('con tiempos de LRCLIB: mismo artista entero y duración a ±5 s', async () => {
+        const { b } = await setup();
+        lrcModo = 'ok';
+        try {
+          expect(await letra(b)).toEqual({ lineas: [
+            { t: 1, l: 'Primera línea' }, { t: 4.5, l: 'Segunda línea' }, { t: 8, l: '' }, { t: 9.25, l: 'Coro' }, { t: 20, l: 'Coro' },
+          ] });
+          // la versión en vivo (250 s) no sirve para un tema de 300 s y el tributo nunca: sin tiempos y sin YT Music, nada
+          expect(await letra(b, { ...tema, duracionS: '300', videoId: '' })).toEqual({});
+        } finally { lrcModo = 'falla'; }
+      });
+
+      it('sin LRCLIB, la de YT Music sin tiempos; sin ninguna, vacía', async () => {
+        const { b } = await setup();
+        expect(await letra(b)).toEqual({});
+        await conYt(async () => { expect(await letra(b)).toEqual({ texto: 'Letra de YT Music\nsin tiempos' }); });
+      });
+
+      it('pide título y sesión', async () => {
+        const { b } = await setup();
+        await expect(letra(b, { artista: 'x' })).rejects.toMatchObject({ status: 400 });
+        await expect(fetch(`${h.url}/api/musica/letra?titulo=x`).then((r) => r.status)).resolves.toBe(401);
+      });
+    });
 
     it('buscar devuelve canciones con artista, álbum, duración y tapa grande', () => conYt(async () => {
       const { b } = await setup();

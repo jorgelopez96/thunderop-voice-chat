@@ -15,7 +15,7 @@
   import { puedeTransmitir, pantalla, esCelular } from '../plataforma.svelte';
   import Confirmar from './Confirmar.svelte';
   import CamaraPrevia, { FONDOS } from './CamaraPrevia.svelte';
-  import { navMovil, conAtras } from '../navMovil.svelte';
+  import { navMovil, conAtras, irALaLlamada, viendoLaLlamada } from '../navMovil.svelte';
   import { elegirFuente } from '../transmision';
   import { completa } from '../pantallaCompleta.svelte';
 
@@ -26,9 +26,18 @@
   let abiertoYoutube = $state(false);
   let posPanel = $state({ x: 0, y: 0 });
   // popovertarget abre y cierra (y no se pelea con el cierre al tocar afuera); acá solo se ubica.
-  function ubicarPanel(e: MouseEvent) {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  function ubicar(el: HTMLElement) {
+    const r = el.getBoundingClientRect();
     posPanel = { x: Math.max(8, Math.min(r.left + r.width / 2 - 220, innerWidth - 448)), y: innerHeight - r.top + 8 };
+  }
+  const ubicarPanel = (e: MouseEvent) => ubicar(e.currentTarget as HTMLElement);
+  // Celular, desde Más: se cierra el menú y el panel sale pegado al dock (antes quedaba encimado arriba del menú abierto).
+  let mas = $state<HTMLElement>();
+  let botonMas = $state<HTMLElement>();
+  function desdeMas(id: string) {
+    mas?.hidePopover();
+    if (botonMas) ubicar(botonMas);
+    document.getElementById(id)?.showPopover();
   }
 
   // Menú de dispositivos (la flechita al lado de Mic y Sonido).
@@ -162,6 +171,11 @@
     else if (!hay && abierto) cartel?.hidePopover();
   });
   const TEXTO_SENAL = { buena: 'Buena conexión', regular: 'Conexión inestable', mala: 'Mala conexión' };
+  // Música: desde otro grupo, un chat o Inicio, lleva a la sala con la vista grande; en la sala, la abre o la achica.
+  function botonMusica() {
+    if (viendoLaLlamada()) musica.grande = !musica.grande;
+    else { musica.grande = true; irALaLlamada(); }
+  }
 </script>
 
 {#snippet isla()}
@@ -194,7 +208,7 @@
       </div>
     {:else}{@render botonCamara(20)}{/if}
     <button class="icono magenta" aria-pressed={abiertoSonidos} popovertarget="dock-sonidos" onclick={ubicarPanel} aria-label="Sonidos" title="Sonidos"><AudioWaveform size={20} strokeWidth={1.75} /></button>
-    <button class="icono violeta" aria-pressed={musica.grande} onclick={() => (musica.grande = !musica.grande)} aria-label="Música" title="Música"><Music size={20} strokeWidth={1.75} /></button>
+    <button class="icono violeta" aria-pressed={musica.grande && viendoLaLlamada()} onclick={botonMusica} aria-label="Música" title="Música"><Music size={20} strokeWidth={1.75} /></button>
     <button class="icono rojo-yt" aria-pressed={abiertoYoutube} popovertarget="dock-youtube" onclick={ubicarPanel} aria-label="YouTube juntos" title="Ver un video de YouTube juntos"><TvMinimalPlay size={20} strokeWidth={1.75} /></button>
     <span class="separador"></span>
     <button class="icono colgar" onclick={salirVoz} aria-label="Desconectarse" title="Desconectarse"><PhoneOff size={20} strokeWidth={1.75} /></button>
@@ -215,14 +229,14 @@
   <button class="icono" class:apagado={voz.ensordecido} onclick={() => ensordecer(!voz.ensordecido)} aria-label={voz.ensordecido ? 'Activar sonido' : 'Ensordecerme'}>
     {#if voz.ensordecido}<HeadphoneOff size={22} strokeWidth={1.75} />{:else}<Headphones size={22} strokeWidth={1.75} />{/if}</button>
   {@render botonCamara(22)}
-  <button class="icono violeta" aria-pressed={musica.grande} onclick={() => (musica.grande = !musica.grande)} aria-label="Música"><Music size={22} strokeWidth={1.75} /></button>
+  <button class="icono violeta" aria-pressed={musica.grande && viendoLaLlamada()} onclick={botonMusica} aria-label="Música"><Music size={22} strokeWidth={1.75} /></button>
   <button class="icono" aria-label="Chat de la sala" onclick={() => { navMovil.chatSala = true; conAtras(() => (navMovil.chatSala = false)); }}><MessageSquare size={22} strokeWidth={1.75} /></button>
-  <button class="icono" popovertarget="dock-mas" aria-label="Más opciones"><Ellipsis size={22} strokeWidth={1.75} /></button>
+  <button class="icono" popovertarget="dock-mas" aria-label="Más opciones" bind:this={botonMas}><Ellipsis size={22} strokeWidth={1.75} /></button>
   <button class="icono colgar" onclick={salirVoz} aria-label="Desconectarse"><PhoneOff size={22} strokeWidth={1.75} /></button>
 </div>
-<div popover id="dock-mas" class="menu mas">
-  <button class="plano" popovertarget="dock-sonidos" onclick={ubicarPanel}><AudioWaveform size={18} strokeWidth={1.75} /> Sonidos</button>
-  <button class="plano" popovertarget="dock-youtube" onclick={ubicarPanel}><TvMinimalPlay size={18} strokeWidth={1.75} /> YouTube juntos</button>
+<div popover id="dock-mas" class="menu mas" bind:this={mas}>
+  <button class="plano" onclick={() => desdeMas('dock-sonidos')}><AudioWaveform size={18} strokeWidth={1.75} /> Sonidos</button>
+  <button class="plano" onclick={() => desdeMas('dock-youtube')}><TvMinimalPlay size={18} strokeWidth={1.75} /> YouTube juntos</button>
   {#if voz.camara}{#if esCelular}<button class="plano" onclick={voltearCamara}><SwitchCamera size={18} strokeWidth={1.75} /> {voz.camTrasera ? 'Usar la cámara frontal' : 'Usar la cámara trasera'}</button>{/if}
     <button class="plano" onclick={girarCamara}><RotateCw size={18} strokeWidth={1.75} /> Girar la cámara</button>
     {#if voz.fondoSoportado}<h3>Fondo</h3>
@@ -346,6 +360,9 @@
   .dock-movil .colgar { width: 56px; background: var(--peligro); color: #fff; }
   @media (max-width: 360px) { .dock-movil .icono { width: 40px; } .dock-movil .colgar { width: 46px; } }
   .mas { min-width: 220px; }
+  /* En Más el ícono va adelante: sin esto el margin-left:auto de .menu (para la tilde de la derecha) lo empujaba todo a la derecha. */
+  .menu.mas button { gap: 10px; padding: 10px 8px; }
+  .menu.mas button > :global(svg) { margin-left: 0; padding-left: 0; }
   .mas:popover-open { inset: auto 8px calc(70px + env(safe-area-inset-bottom)) auto; }
   .dock { flex: none; height: 64px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 0 16px;
     background: var(--panel); border-top: 1px solid var(--borde); }

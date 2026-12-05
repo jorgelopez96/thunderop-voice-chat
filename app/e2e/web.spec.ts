@@ -188,10 +188,10 @@ test('celular: la llamada con su dock, el chat de la sala y la barrita en otras 
   await p.getByRole('button', { name: 'Crear grupo' }).click();
   await aLaLista(p);
   await p.getByRole('button', { name: 'Sala de voz General' }).click();
-  // En la sala: grilla de 2 columnas y el dock de llamada en lugar de las pestañas.
+  // En la sala: la tarjeta llena el ancho (sola, una columna) y el dock de llamada en lugar de las pestañas.
   const dock = p.getByRole('toolbar', { name: 'Llamada' });
   for (const n of ['Silenciarme', 'Ensordecerme', 'Música', 'Chat de la sala', 'Desconectarse']) await expect(dock.getByRole('button', { name: n })).toBeVisible({ timeout: 15_000 });
-  expect(await p.locator('section.voz .franja').evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBe(2);
+  await expect.poll(() => p.locator('section.voz .franja li').first().evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThan(CELULAR.width - 60);
   expect(await sinScrollLateral(p)).toBe(true);
   // El chat de la sala a pantalla completa; atrás lo cierra.
   await dock.getByRole('button', { name: 'Chat de la sala' }).click();

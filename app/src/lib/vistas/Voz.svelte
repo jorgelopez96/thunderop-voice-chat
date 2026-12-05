@@ -126,6 +126,20 @@
     el.addEventListener('pointermove', mover);
     el.addEventListener('lostpointercapture', () => { el.removeEventListener('pointermove', mover); if (!movio) ventanita.grande = !ventanita.grande; }, { once: true });
   }
+  // Sin nada en escena (compu y celular): las tarjetas llenan el espacio centradas y sin scroll, como Discord. Se prueba cada
+  // cantidad de columnas y queda la que da la tarjeta más ancha (16:9) que entra a lo ancho y a lo alto.
+  let anchoF = $state(0), altoF = $state(0);
+  const ajustada = $derived(!enEscena && !enfocado);
+  const grilla = $derived.by(() => {
+    const n = voz.participantes.length, gap = 8, w = anchoF - 12, h = altoF - 12; // 6px de margen: el brillo de quien habla no se corta
+    let cols = 1, ancho = 0;
+    for (let c = 1; c <= n; c++) {
+      const filas = Math.ceil(n / c);
+      const a = Math.min((w - gap * (c - 1)) / c, ((h - gap * (filas - 1)) / filas) * 16 / 9);
+      if (a > ancho) { cols = c; ancho = a; }
+    }
+    return { cols, ancho: Math.floor(Math.min(ancho, 720)) };
+  });
   function plegarChat(a: boolean) { chatAbierto = a; try { localStorage.setItem('dm.chatSala', a ? '1' : '0'); } catch { /* sin almacenamiento */ } }
 
   // Ancho del chat de la sala: se arrastra el borde izquierdo (o flechas con el foco), se guarda en esta PC; doble clic vuelve al de siempre.
@@ -188,7 +202,8 @@
         {#if musica.grande}<EscenarioMusica />{/if}
       </div>
     {/if}
-    <ul class="franja" class:oculta={ocultarGente && enEscena > 0} class:tira={!!enfocado || musica.grande}>
+    <ul class="franja" class:oculta={ocultarGente && enEscena > 0} class:tira={!!enfocado || musica.grande} class:ajustada
+      bind:clientWidth={anchoF} bind:clientHeight={altoF} style:--cols={grilla.cols} style:--ancho="{grilla.ancho}px">
       {#each voz.participantes as p, i (p.id)}
         {@const m = miembro(p.id)}
         <li style:--i={Math.min(i, 5)} class:enfocado={enfocado?.id === p.id} class:hablando={p.hablando} class:transmite={p.transmite} style="background:{fondo(m?.color, p.nombre)};--habla:{m?.color || 'var(--acento)'}" oncontextmenu={(e) => abrirMenu(e, p)} use:mantener={(x, y) => { mantuvo = Date.now(); abrirMenu({ clientX: x, clientY: y, preventDefault() {} } as MouseEvent, p); }}>
@@ -314,6 +329,7 @@
   /* Una tarjeta por persona (como Discord); la pantalla que mirás va arriba, a todo el ancho. */
   .franja.oculta { display: none; }
   .franja { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+  .voz .franja.ajustada { flex: 1 1 0; min-height: 0; overflow: hidden; padding: 6px; grid-template-columns: repeat(var(--cols), var(--ancho)); justify-content: center; align-content: center; }
   /* Tres filas fijas: chips (EN VIVO, espectadores) / foto / nombre y botón. La foto se achica con la tarjeta. */
   .franja li { position: relative; aspect-ratio: 16 / 9; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 24px minmax(0, 1fr) 28px;
     gap: 6px; padding: 8px; border: 2px solid var(--borde); border-radius: var(--radio-grande);

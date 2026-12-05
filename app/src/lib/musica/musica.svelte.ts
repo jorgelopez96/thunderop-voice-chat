@@ -89,7 +89,20 @@ export async function buscar(q: string): Promise<Tema[]> {
   return (await pb.send('/api/musica/buscar', { query: { q }, requestKey: 'buscarMusica' })).canciones;
 }
 
-export const leerSpotify = (url: string): Promise<Spotify> => pb.send('/api/musica/spotify', { method: 'POST', body: { url }, requestKey: null });
+/** Letra: `lineas` con tiempos (s), `texto` sin tiempos, o ninguna de las dos si no hay. */
+export type Letra = { lineas?: { t: number; l: string }[]; texto?: string };
+const letras = new Map<string, Promise<Letra>>(); // por videoId, mientras dure la sesión
+export function letra(c: Cancion): Promise<Letra> {
+  let p = letras.get(c.videoId);
+  if (!p) {
+    p = pb.send('/api/musica/letra', { query: { titulo: c.titulo, artista: c.artista ?? '', duracionS: String(c.duracionS ?? 0), videoId: c.videoId }, requestKey: null });
+    p.catch(() => letras.delete(c.videoId)); // si falló, se vuelve a probar la próxima vez
+    letras.set(c.videoId, p);
+  }
+  return p;
+}
+
+export const leerSpotify =(url: string): Promise<Spotify> => pb.send('/api/musica/spotify', { method: 'POST', body: { url }, requestKey: null });
 
 /** El tema de YT Music de cada uno (temas de Spotify) o sus datos (videos de una lista de YouTube); null si no se encontró.
  *  Tandas de 10, 3 a la vez; `avance` recibe cuántos van. */

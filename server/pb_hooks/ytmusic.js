@@ -3,9 +3,11 @@
 // YT Music: la API interna de music.youtube.com (la que usa su web). No es oficial: si Google la cambia, se arregla acá
 // sin sacar versión de la app. YTMUSIC_VERSION pisa la versión de cliente si un día la rechazan.
 // Spotify: la página del reproductor embebido trae nombre, artista y duración de cada tema (hasta 100 por lista).
+// Letras: LRCLIB (gratis, con tiempos por línea); si no está, la de YT Music (sin tiempos).
 
 const YT = () => $os.getenv("YTMUSIC_API") || "https://music.youtube.com/youtubei/v1";
 const EMBED = () => $os.getenv("SPOTIFY_EMBED") || "https://open.spotify.com/embed";
+const LRCLIB = () => $os.getenv("LRCLIB_API") || "https://lrclib.net/api";
 const SOLO_CANCIONES = "EgWKAQIIAWoKEAkQBRAKEAMQBA==";
 
 function yt(ruta, cuerpo) {
@@ -135,4 +137,49 @@ function spotify(link) {
   };
 }
 
-module.exports = { buscar, video, emparejar, spotify, idSpotify, segundos, tapaGrande, normal };
+/** "[01:02.50]hola" (una o varias marcas por línea) → [{ t: 62.5, l: "hola" }] ordenadas. Las líneas vacías son pausas instrumentales. */
+function lrc(s) {
+  const out = [];
+  for (const linea of String(s || "").split("\n")) {
+    const m = /^((?:\[\d+:\d{2}(?:\.\d+)?\])+)(.*)$/.exec(linea.trim());
+    if (!m) continue;
+    const l = m[2].trim().slice(0, 300);
+    for (const x of m[1].match(/\d+:\d{2}(?:\.\d+)?/g)) {
+      const p = x.split(":");
+      out.push({ t: Math.round((Number(p[0]) * 60 + Number(p[1])) * 100) / 100, l });
+    }
+  }
+  return out.sort((a, b) => a.t - b.t).slice(0, 500);
+}
+
+/** La letra de YT Music (sin tiempos): la pestaña Letra del reproductor. "" si no tiene. */
+function letraYt(videoId) {
+  const id = juntar(yt("next", { videoId, isAudioOnly: true }), "browseEndpoint").map((b) => b.browseId).filter((x) => /^MPLYt/.test(x || ""))[0];
+  if (!id) return "";
+  const d = juntar(yt("browse", { browseId: id }), "musicDescriptionShelfRenderer")[0];
+  return d ? texto((d.description || {}).runs).trim().slice(0, 10000) : "";
+}
+
+/** Letra de un tema: { lineas: [{ t, l }] } con tiempos (LRCLIB), { texto } sin tiempos (LRCLIB o YT Music) o {} si no hay.
+ *  En LRCLIB el artista tiene que coincidir entero y la duración a ±5 s (hay versiones en vivo y remasters con la misma letra corrida). */
+function letra(t) {
+  const artistas = nombres(t.artista);
+  const titulo = String(t.titulo || "").replace(/\s*(\(.*?\)|\[.*?\])/g, "").replace(/\s-\s.*$/, "").trim();
+  let plana = "";
+  try {
+    const q = `track_name=${encodeURIComponent(titulo)}&artist_name=${encodeURIComponent(String(t.artista || "").split(/,|&/)[0].trim())}`;
+    const res = $http.send({ url: `${LRCLIB()}/search?${q}`, method: "GET", headers: { "User-Agent": "Thunderop (https://www.thunderop.com)" }, timeout: 8 });
+    const ok = (res.statusCode === 200 && Array.isArray(res.json) ? res.json : []).filter((x) => x && !x.instrumental
+      && (!artistas.length || nombres(x.artistName).some((a) => artistas.indexOf(a) >= 0))
+      && (!t.duracionS || !x.duration || Math.abs(x.duration - t.duracionS) <= 5));
+    const sinc = ok.map((x) => lrc(x.syncedLyrics)).filter((l) => l.some((x) => x.l))[0];
+    if (sinc) return { lineas: sinc };
+    plana = String((ok.filter((x) => x.plainLyrics)[0] || {}).plainLyrics || "").trim().slice(0, 10000);
+  } catch (_) { /* LRCLIB caído: probamos YT Music */ }
+  if (!plana && /^[A-Za-z0-9_-]{11}$/.test(t.videoId || "")) {
+    try { plana = letraYt(t.videoId); } catch (_) { /* sin letra */ }
+  }
+  return plana ? { texto: plana } : {};
+}
+
+module.exports = { buscar, video, emparejar, spotify, idSpotify, segundos, tapaGrande, normal, letra, lrc };

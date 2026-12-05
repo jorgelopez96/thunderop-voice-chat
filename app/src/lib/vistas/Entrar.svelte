@@ -123,4 +123,6 @@
   [role='tab'][aria-selected='true'] { color: var(--texto); box-shadow: inset 0 -2px var(--acento); border-radius: 0; }
   .google { justify-self: center; align-self: center; width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 50%; background: #fff; border-color: transparent; }
   .google:hover:not(:disabled) { background: #f1f1f4; }
+  /* Los enlaces de abajo, centrados como el botón de Google (antes quedaban corridos a la izquierda). */
+  .fila { justify-content: center; flex-wrap: wrap; }
 </style>

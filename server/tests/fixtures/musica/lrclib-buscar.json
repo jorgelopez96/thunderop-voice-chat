@@ -1,0 +1,32 @@
+[
+ {
+  "id": 1,
+  "trackName": "Never Gonna Give You Up",
+  "artistName": "Rick Astley Tribute Band",
+  "albumName": "X",
+  "duration": 213,
+  "instrumental": false,
+  "plainLyrics": "otra",
+  "syncedLyrics": "[00:01.00]No es esta"
+ },
+ {
+  "id": 2,
+  "trackName": "Never Gonna Give You Up (Live)",
+  "artistName": "Rick Astley",
+  "albumName": "En vivo",
+  "duration": 250,
+  "instrumental": false,
+  "plainLyrics": "en vivo",
+  "syncedLyrics": "[00:01.00]Tampoco esta"
+ },
+ {
+  "id": 3,
+  "trackName": "Never Gonna Give You Up",
+  "artistName": "Rick Astley",
+  "albumName": "Whenever You Need Somebody",
+  "duration": 214,
+  "instrumental": false,
+  "plainLyrics": "Primera línea\nSegunda línea",
+  "syncedLyrics": "[00:01.00] Primera línea\n[00:04.50]Segunda línea\n[00:08.00]\n[00:20.00][00:09.25]Coro\nsin marca"
+ }
+]

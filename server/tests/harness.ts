@@ -96,7 +96,7 @@ export async function startPocketBase(opts: { rateLimits?: boolean; port?: numbe
       DESCARGAS_SECRETO: 'secreto-de-prueba', INSTALADORES_DIR: join(raiz, 'tests', 'fixtures', 'instaladores'),
       DESCARGAS_DIR: join(raiz, 'tests', 'fixtures', 'descargas'),
       // Nunca salir a internet en los tests: sin stub, YT Music y Spotify no responden.
-      YTMUSIC_API: 'http://127.0.0.1:9/yt', SPOTIFY_EMBED: 'http://127.0.0.1:9/embed', ...opts.env } },
+      YTMUSIC_API: 'http://127.0.0.1:9/yt', SPOTIFY_EMBED: 'http://127.0.0.1:9/embed', LRCLIB_API: 'http://127.0.0.1:9/lrc', ...opts.env } },
   );
   const salida = new Promise<never>((_, fail) => proc.once('exit', (c) => fail(new Error(`pocketbase salió (${c})`))));
   const limpiar = async () => {
