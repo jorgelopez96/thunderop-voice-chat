@@ -263,8 +263,8 @@ routerAdd("POST", "/api/descarga/validar", (e) => {
   const secreto = $os.getenv("DESCARGAS_SECRETO");
   if (!secreto) throw new ApiError(503, "Las descargas no están configuradas.");
   const base = ($os.getenv("APP_URL") || e.app.settings().meta.appURL).replace(/\/+$/, "");
-  // `version: "beta"` da el instalador de prueba; `"android"`, el APK.
-  const ARCHIVOS = { beta: "thunderop-setup-beta.exe", android: "thunderop.apk" };
+  // `version: "beta"` da el instalador de prueba; `"android"`, el APK; `"linux"` y `"linux-deb"`, el AppImage y el .deb.
+  const ARCHIVOS = { beta: "thunderop-setup-beta.exe", android: "thunderop.apk", linux: "thunderop.AppImage", "linux-deb": "thunderop.deb" };
   const archivo = ARCHIVOS[e.requestInfo().body.version] || "thunderop-setup.exe";
   const t = $security.createJWT({ archivo }, secreto, 600);
   return e.json(200, { url: `${base}/api/descarga/archivo?t=${encodeURIComponent(t)}` });
@@ -276,9 +276,10 @@ routerAdd("GET", "/api/descarga/archivo", (e) => {
   let archivo;
   try { archivo = $security.parseJWT(e.request.url.query().get("t"), secreto).archivo; }
   catch (_) { throw new UnauthorizedError("El link de descarga venció. Pedilo de nuevo en thunderop.com."); }
-  if (!["thunderop-setup.exe", "thunderop-setup-beta.exe", "thunderop.apk"].includes(archivo)) throw new BadRequestError("Archivo desconocido.");
+  if (!["thunderop-setup.exe", "thunderop-setup-beta.exe", "thunderop.apk", "thunderop.AppImage", "thunderop.deb"].includes(archivo)) throw new BadRequestError("Archivo desconocido.");
   e.response.header().set("Content-Disposition", `attachment; filename="${archivo}"`);
   if (archivo.endsWith(".apk")) e.response.header().set("Content-Type", "application/vnd.android.package-archive");
+  if (archivo.endsWith(".deb")) e.response.header().set("Content-Type", "application/vnd.debian.binary-package");
   return e.fileFS($os.dirFS($os.getenv("INSTALADORES_DIR") || "/opt/thunderop/instaladores"), archivo);
 });
 

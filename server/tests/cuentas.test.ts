@@ -408,6 +408,10 @@ describe('cuenta completa', () => {
     expect([r.status, r.headers.get('content-disposition'), await r.text()]).toEqual([200, 'attachment; filename="thunderop-setup.exe"', 'instalador de prueba']);
     const apk = await bajar((await validar(anon, { codigo: 'PRUEBA26', version: 'android' }) as { url: string }).url);
     expect([apk.status, apk.headers.get('content-type'), await apk.text()]).toEqual([200, 'application/vnd.android.package-archive', 'apk de prueba']);
+    const img = await bajar((await validar(anon, { codigo: 'PRUEBA26', version: 'linux' }) as { url: string }).url);
+    expect([img.status, img.headers.get('content-disposition'), await img.text()]).toEqual([200, 'attachment; filename="thunderop.AppImage"', 'appimage de prueba']);
+    const deb = await bajar((await validar(anon, { codigo: 'PRUEBA26', version: 'linux-deb' }) as { url: string }).url);
+    expect([deb.status, deb.headers.get('content-type'), await deb.text()]).toEqual([200, 'application/vnd.debian.binary-package', 'deb de prueba']);
     // Sin token, con uno trucho o firmado con otra clave: no.
     expect((await bajar('?t=')).status).toBe(401);
     expect((await bajar(`?t=${url.slice(url.indexOf('t=') + 2, -4)}xxxx`)).status).toBe(401);
