@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Apodo from './Apodo.svelte';
   import type { RecordModel } from 'pocketbase';
   import { pb } from '../pb';
   import { abrirLink } from '../links';
@@ -17,7 +18,7 @@
   <div class="portada" style:background-image={fondo ? `url("${fondo}")` : undefined}></div>
   <div class="cuerpo">
     <Avatar usuario={u} tam={64} src={foto} />
-    <strong class="nombre" style:color={u.color || undefined}>{u.name || 'Sin apodo'}<Insignia usuario={u} {dueno} /></strong>
+    <strong class="nombre" style:color={u.color || undefined}>{#if u.name}<Apodo nombre={u.name} fuente={u.fuente} />{:else}Sin apodo{/if}<Insignia usuario={u} {dueno} /></strong>
     <span class="usuario">@{u.username}</span>
     {#if u.actividad}<span class="actividad">{u.actividad}</span>{/if}
     {#if u.status}<p class="descripcion">{u.status}</p>{/if}

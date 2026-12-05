@@ -104,8 +104,9 @@ test('buscador, Poner ahora, tiempos de la cola y link de Spotify', async ({ bro
   await expect(a.locator('section.voz .franja li')).toHaveCount(2, { timeout: 10_000 });
   await a.getByRole('button', { name: 'Música', exact: true }).click();
   await expect(a.getByText('No suena nada')).toBeVisible();
-  // Con la grande abierta, la gente queda en la tira de abajo.
-  await expect(a.locator('section.voz .franja.tira')).toBeVisible();
+  // Con solo la música en grande, las tarjetas de la gente no van (ni el botón para ocultarlas).
+  await expect(a.locator('section.voz .franja')).toBeHidden();
+  await expect(a.getByRole('button', { name: 'Ocultar participantes' })).toHaveCount(0);
 
   // Buscar: aparecen las canciones de YT Music (el stub siempre da lo mismo) con artista, álbum y duración.
   const campo = a.getByLabel('Buscar un tema o pegar un link');
@@ -150,7 +151,7 @@ test('buscador, Poner ahora, tiempos de la cola y link de Spotify', async ({ bro
   // Achicar vuelve a la píldora, que dice cuánto queda.
   await a.getByRole('button', { name: 'Achicar' }).click();
   await expect(a.locator('footer.dock').getByLabel('Ahora suena')).toContainText(/1 en cola · quedan \d+ min/);
-  await expect(a.locator('section.voz .franja.tira')).toHaveCount(0);
+  await expect(a.locator('section.voz .franja li').first()).toBeVisible();
 
   // Desde Inicio, el botón de Música lleva a la sala con la vista grande.
   await a.getByRole('button', { name: 'Inicio' }).click();

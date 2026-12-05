@@ -56,6 +56,12 @@ test('transmitir y ver una pantalla', async ({ browser }) => {
   await expect(a.getByRole('button', { name: 'Mostrar vista previa' })).toBeVisible();
   await a.getByRole('button', { name: 'Mostrar vista previa' }).click();
   await expect.poll(() => previa.evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 5000 }).toBeGreaterThan(0);
+  // Arranca grande (una transmisión más en la sala); se achica abajo y se vuelve a agrandar.
+  await expect(a.locator('.escenarios').getByLabel('Vista previa de tu transmisión')).toBeVisible();
+  await a.getByRole('button', { name: 'Achicar la vista previa' }).click();
+  await expect(a.locator('.escenarios')).toHaveCount(0);
+  await a.getByRole('button', { name: 'Agrandar' }).click();
+  await expect(a.locator('.escenarios').getByLabel('Vista previa de tu transmisión')).toBeVisible();
 
   // Beto la ve y los frames crecen.
   await tarjeta(b, 'Ana').getByRole('button', { name: 'Ver' }).click();

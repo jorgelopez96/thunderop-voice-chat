@@ -3,7 +3,7 @@
   import { Volume2, VolumeX, Maximize, X, Eye, RotateCw } from '@lucide/svelte';
   import { voz, ver, pistaPantalla, volumenPantalla, camSobrePantalla } from '../voz.svelte';
   import Video from './Video.svelte';
-  import { volumenPantallaDe } from '../prefs';
+  import { volumenPantallaDe, FILTRO_TONO } from '../prefs';
   import { duenio } from '../transmisorNativo';
   import { completa, entrarPantallaCompleta, salirPantallaCompleta, orientacion } from '../pantallaCompleta.svelte';
   import { esCelular } from '../plataforma.svelte';
@@ -47,7 +47,7 @@
   <span class="arriba"><span class="vivo"><span class="punto"></span>EN VIVO</span>
     <span class="espectadores num" title="Personas mirando"><Eye size={14} strokeWidth={1.75} />{p?.espectadores ?? 0}</span></span>
   {#if encima && !camEscondida}
-    <div class="cam-encima" style:left="{encima.cam.x * 100}%" style:top="{encima.cam.y * 100}%" style:width="{encima.cam.w * 100}%">
+    <div class="cam-encima" style:filter={FILTRO_TONO[encima.tono]} style:left="{encima.cam.x * 100}%" style:top="{encima.cam.y * 100}%" style:width="{encima.cam.w * 100}%">
       <Video pista={encima.pista} etiqueta={`Cámara de ${p?.nombre ?? ''}`} />
       <button class="icono esconder" onclick={() => (camEscondida = true)} aria-label="Esconder la cámara" title="Esconder la cámara"><X size={12} strokeWidth={2} /></button>
     </div>

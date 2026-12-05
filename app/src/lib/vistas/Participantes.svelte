@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Apodo from './Apodo.svelte';
   import EstadoVoz from './EstadoVoz.svelte';
   import { puedo } from '../permisos';
   import { mantener } from '../mantener';
@@ -72,7 +73,7 @@
       <li class:apagado={!enLinea(m)} oncontextmenu={(e) => abrirMenu(e, m)} use:mantener={(x, y) => abrirMenu(enPunto(x, y), m)}>
         <Avatar usuario={m} hablando={p?.hablando} />
         <div class="quien">
-          <strong>{m.name}<Insignia usuario={m} dueno={m.id === grupo.owner} /></strong>
+          <strong><Apodo nombre={m.name} fuente={m.fuente} /><Insignia usuario={m} dueno={m.id === grupo.owner} /></strong>
           {#if m.actividad || m.status}<small>{m.actividad || m.status}</small>{/if}
         </div>
         <span class="estados">

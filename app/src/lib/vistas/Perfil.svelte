@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { Pencil, Plus, X } from '@lucide/svelte';
+  import { Pencil, Plus, X, Check } from '@lucide/svelte';
   import { foto as fotoDe } from '../foto';
   import { pb } from '../pb';
   import { validarAdjunto } from '../adjuntos';
   import { sesion, mensajeError } from '../sesion.svelte';
-  import { REDES, COLORES, usuarioDeRed, type Redes } from '../perfil';
+  import { REDES, COLORES, ESTILOS_LETRA, conEstilo, usuarioDeRed, type Redes } from '../perfil';
+  import BotonEmoji from './BotonEmoji.svelte';
+  import Apodo from './Apodo.svelte';
   import TarjetaPerfil from './TarjetaPerfil.svelte';
 
   // Mi perfil: arriba portada y foto; solapas Apariencia (apodo, descripción, color) y Sobre mí (juegos, redes, cumpleaños);
@@ -15,6 +17,10 @@
   let name = $state<string>(u.name ?? '');
   let descripcion = $state<string>(u.status ?? ''); // se guarda en `status`
   let color = $state<string>(u.color ?? '');
+  let fuente = $state<string>(u.fuente ?? ''); // estilo de letra del apodo ('' = normal)
+  const ESTILOS = [['', 'Normal'], ...Object.entries(ESTILOS_LETRA).map(([k, [n]]) => [k, n])] as [string, string][];
+  // El emoji va al final del apodo, si entra (32 como máximo, igual que al escribir).
+  function agregarEmoji(e: string) { if ((name + e).length <= 32) name += e; }
   let juegos = $state<string[]>([...((u.juegos ?? []) as string[])]);
   let juegoNuevo = $state('');
   let redes = $state<Redes>({ ...((u.redes ?? {}) as Redes) });
@@ -32,7 +38,7 @@
   const portadaGuardada = $derived(!sinPortada && sesion.usuario?.portada ? pb.files.getURL(sesion.usuario, sesion.usuario.portada, { thumb: '600x200' }) : '');
   const portadaVista = $derived(previaPortada || portadaGuardada);
   // Lo que se está editando, para la tarjeta de la derecha (el cumpleaños lo calcula el servidor al guardar).
-  const enVivo = $derived({ ...sesion.usuario!, name, status: descripcion, color, juegos, redes, portada: '',
+  const enVivo = $derived({ ...sesion.usuario!, name, fuente, status: descripcion, color, juegos, redes, portada: '',
     cumple: mostrarCumple ? sesion.usuario?.cumple || '' : '' });
 
   function imagen(ev: Event): File | null {
@@ -81,6 +87,7 @@
       datos.append('name', name.trim());
       datos.append('status', descripcion.trim());
       datos.append('color', color);
+      datos.append('fuente', fuente);
       datos.append('juegos', JSON.stringify(juegos));
       datos.append('redes', JSON.stringify(Object.fromEntries(REDES.map(([k]) => [k, usuarioDeRed(redes[k] ?? '')]).filter(([, v]) => v))));
       datos.append('mostrarCumple', String(mostrarCumple));
@@ -112,7 +119,7 @@
       <span class="lapiz">{#if sesion.usuario?.avatar || foto}<Pencil size={14} strokeWidth={2} />{:else}<Plus size={16} strokeWidth={2.25} />{/if}</span>
       <input type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" onchange={elegirFoto} aria-label="Foto de perfil" />
     </label>
-    <div class="quien"><strong style:color={color || undefined}>{name || 'Sin apodo'}</strong><small>@{u.username}</small></div>
+    <div class="quien"><strong style:color={color || undefined}>{#if name}<Apodo nombre={name} {fuente} />{:else}Sin apodo{/if}</strong><small>@{u.username}</small></div>
   </div>
 
   <div class="solapas" role="tablist">
@@ -123,7 +130,16 @@
   <div class="dividido">
     <div class="campos">
       {#if solapa === 'apariencia'}
-        <label>Apodo <input bind:value={name} required maxlength="32" /></label>
+        <label for="apodo">Apodo</label>
+        <span class="con-emoji"><input id="apodo" bind:value={name} required maxlength="32" /><BotonEmoji elegir={agregarEmoji} /></span>
+        <div class="campo"><span>Estilo de letra</span>
+          <div class="estilos" role="radiogroup" aria-label="Estilo de letra">
+            {#each ESTILOS as [k, nombre] (k)}
+              <button type="button" role="radio" class="plano estilo" aria-checked={fuente === k} onclick={() => (fuente = k)}>
+                {#if fuente === k}<span class="tilde"><Check size={12} strokeWidth={3} /></span>{/if}
+                <span class="muestra" aria-hidden="true">{conEstilo(name || 'Apodo', k)}</span><small>{nombre}</small></button>
+            {/each}
+          </div></div>
         <label><span class="etiqueta">Descripción <small class="num">{descripcion.length}/50</small></span>
           <input bind:value={descripcion} maxlength="50" placeholder="Contá algo de vos" /></label>
         <div class="campo"><span>Color del nombre</span>
@@ -179,6 +195,18 @@
   .etiqueta { display: flex; justify-content: space-between; }
   .campo { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--tenue); }
   .colores { display: flex; flex-wrap: wrap; gap: 8px; }
+  label[for='apodo'] { margin-bottom: -8px; }
+  .con-emoji { position: relative; display: flex; }
+  .con-emoji input { flex: 1; min-width: 0; padding-right: 40px; }
+  .con-emoji :global(.carita) { position: absolute; right: 4px; top: 50%; translate: 0 -50%; }
+  .estilos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .estilo { position: relative; flex-direction: column; align-items: flex-start; gap: 0; padding: 8px 10px; text-align: left; color: var(--texto);
+    background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); }
+  .estilo:hover:not(:disabled) { background: var(--superficie); border-color: var(--borde-fuerte); }
+  .estilo[aria-checked='true'] { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
+  .muestra { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 500; }
+  .estilo small { font-size: 11.5px; color: var(--apagado); font-weight: 450; }
+  .tilde { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--acento); color: var(--sobre-acento); }
   .color { width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: var(--c); }
   .color:hover:not(:disabled) { background: var(--c); filter: brightness(1.1); }
   .color.sin { box-shadow: inset 0 0 0 2px var(--borde-fuerte); }

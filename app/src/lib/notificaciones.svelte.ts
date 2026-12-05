@@ -112,13 +112,23 @@ export async function avisar(chat: string, titulo: string, texto: string, aunSil
   if (noMolestarHasta()) return; // queda en la campanita, sin sonido ni notificación
   if (p.sonidoMensajes) ding();
   if (q.destacar) atencion.nuevos++;
-  if (!q.notificar) return;
+  if (q.notificar) await notificar(titulo, texto);
+}
+
+async function notificar(titulo: string, texto: string) {
   if (!isTauri()) { mostrar(titulo, texto); return; }
   try {
     const n = await import('@tauri-apps/plugin-notification');
     if (!(await n.isPermissionGranted()) && (await n.requestPermission()) !== 'granted') return;
     n.sendNotification({ title: titulo, body: texto });
   } catch { /* sin notificación: quedó el sonido y el contador */ }
+}
+
+/** Configuración → "Probar una notificación": como llega un aviso, aunque la ventana tenga el foco. */
+export async function probarNotificacion() {
+  const p = leerPrefs();
+  if (p.sonidoMensajes) ding();
+  if (p.notificaciones) await notificar('Thunderop', 'Así te van a llegar los avisos.');
 }
 
 /** Texto corto para la notificación. */

@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { leerPrefs, guardarPrefs, volumenPantallaDe, guardarVolumenPantalla } from './prefs';
 import { volumen } from './voz.svelte';
 
-const DEFAULTS = { conCamara: false, supresion: true, supresionFuerte: false, volumenes: {}, calidadCam: {}, calidad: '1080p60', vistaPrevia: true, volBotonera: 0.8, volMusica: 50, gananciaDb: 0, sonidoMensajes: true, notificaciones: true, avisoMensajes: true, avisoMenciones: true, hora24: true, fondoCam: 'no' };
+const DEFAULTS = { conCamara: false, supresion: true, supresionFuerte: false, volumenes: {}, calidadCam: {}, calidad: '1080p60', previa: 'grande', volBotonera: 0.8, volMusica: 50, gananciaDb: 0, sonidoMensajes: true, notificaciones: true, avisoMensajes: true, avisoMenciones: true, hora24: true, fondoCam: 'no',
+  espejoCam: true, tonoCam: 'natural', camEsquina: 'bd', camTamano: 'mediana', camAlEntrar: false, avisoCorte: true };
 
 describe('prefs de voz', () => {
   // Vitest corre en Node (sin localStorage): uno en memoria por test.
@@ -79,10 +80,14 @@ describe('prefs de voz', () => {
     expect(leerPrefs().fondoCam).toBe('no');
   });
 
-  it('vistaPrevia: default true y false se respeta', () => {
-    expect(leerPrefs().vistaPrevia).toBe(true);
+  it('previa: grande por defecto; el sí/no viejo se respeta y lo inválido vuelve al default', () => {
+    expect(leerPrefs().previa).toBe('grande');
     localStorage.setItem('dm.voz', JSON.stringify({ vistaPrevia: false }));
-    expect(leerPrefs().vistaPrevia).toBe(false);
+    expect(leerPrefs().previa).toBe('oculta');
+    guardarPrefs({ previa: 'chica' });
+    expect(leerPrefs().previa).toBe('chica');
+    localStorage.setItem('dm.voz', JSON.stringify({ previa: 'gigante' }));
+    expect(leerPrefs().previa).toBe('grande');
   });
 
   it('volBotonera (0-1) y volMusica (0-100): defaults, valores válidos e inválidos', () => {

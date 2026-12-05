@@ -2,10 +2,12 @@
   import CampoClave from './CampoClave.svelte';
   import { cerrarAfuera } from '../afuera';
   import { lleno } from '../rango';
-  import { User, Mic, Monitor, Bell, Palette, Trash2, Check, X, Keyboard } from '@lucide/svelte';
-  import { atajos, guardarAtajo, capturar, ESC, type Accion } from '../atajos.svelte';
-  import { voz, vistaPrevia, dispositivos, elegirEntrada, elegirSalida, elegirCamara, cambiarSupresion, cambiarSupresionFuerte, cambiarGanancia } from '../voz.svelte';
-  import { leerPrefs, guardarPrefs } from '../prefs';
+  import { User, Mic, Monitor, Bell, Palette, Trash2, Check, X, Keyboard, Camera, MicOff, Headphones, Music, MessageSquare, AtSign, Volume2, Info, Play, Mouse, Plus, Radio } from '@lucide/svelte';
+  import { atajos, guardarAtajo, capturar, ESC, BOTONES_MOUSE, type Accion } from '../atajos.svelte';
+  import { voz, vistaPrevia, dispositivos, elegirEntrada, elegirSalida, cambiarSupresion, cambiarSupresionFuerte, cambiarGanancia, cambiarCalidad } from '../voz.svelte';
+  import ConfigCamara from './ConfigCamara.svelte';
+  import { probarNotificacion } from '../notificaciones.svelte';
+  import { leerPrefs, guardarPrefs, CALIDADES, type Calidad, type ModoPrevia } from '../prefs';
   import { dbDePorcentaje, porcentajeDeDb } from '../ganancia';
   import MedidorMic from './MedidorMic.svelte';
   import Requisitos from './Requisitos.svelte';
@@ -24,7 +26,7 @@
   let { cerrar }: { cerrar: () => void } = $props();
   let d: HTMLDialogElement;
   let error = $state('');
-  type Solapa = 'cuenta' | 'audio' | 'atajos' | 'transmision' | 'notificaciones' | 'apariencia';
+  type Solapa = 'cuenta' | 'audio' | 'camara' | 'atajos' | 'transmision' | 'notificaciones' | 'apariencia';
   let solapa = $state<Solapa>('cuenta');
   let tema = $state(temaGuardado());
   let modo = $state<Modo>(modoGuardado());
@@ -34,15 +36,16 @@
   // El elegido puede no estar en la lista (es el mismo que el predeterminado, o no está conectado): se muestra Predeterminado.
   const visible = (l: { deviceId: string }[], id: string | undefined) => (id && l.some((x) => x.deviceId === id) ? id : 'default');
   const conPredeterminado = <T extends { deviceId: string }>(l: T[]) => (l.some((x) => x.deviceId === 'default') ? l : [{ deviceId: 'default', label: 'Predeterminado' }, ...l]);
-  const prefs = leerPrefs();
+  const prefs = $state(leerPrefs());
   let pctMic = $state(porcentajeDeDb(prefs.gananciaDb));
   let entrada = $state(prefs.entrada);
   $effect(() => { if (!d.open) d.showModal(); dispositivos().then((x) => (lista = x)).catch(() => (error = 'No se pudieron listar los dispositivos de audio.')); });
   // Atajos: solo en la app de escritorio (los ganchos de teclado y mouse son de Windows).
-  const SOLAPAS = ([['cuenta', 'Cuenta', User], ['audio', 'Audio', Mic], ['atajos', 'Atajos', Keyboard], ['transmision', 'Transmisión', Monitor],
+  const SOLAPAS = ([['cuenta', 'Cuenta', User], ['audio', 'Audio', Mic], ['camara', 'Cámara', Camera], ['atajos', 'Atajos', Keyboard], ['transmision', 'Transmisión', Monitor],
     ['notificaciones', 'Notificaciones', Bell], ['apariencia', 'Apariencia y rendimiento', Palette]] as const).filter(([id]) => id !== 'atajos' || esWindows);
-  const ACCIONES: [Accion, string, string][] = [['silenciar', 'Silenciarme', 'Prende o apaga tu micrófono.'], ['ensordecer', 'Ensordecerme', 'Deja de escuchar a la sala (y te silencia).'],
-    ['hablar', 'Pulsar para hablar', 'Estando silenciado, te escuchan mientras la mantenés apretada.']];
+  const ACCIONES = [['silenciar', 'Silenciarme', 'Prende o apaga tu micrófono.', MicOff], ['ensordecer', 'Ensordecerme', 'Deja de escuchar a la sala (y te silencia).', Headphones],
+    ['hablar', 'Pulsar para hablar', 'Estando silenciado, te escuchan mientras la mantenés apretada.', Mic],
+    ['musica', 'Pausar la música', 'Para toda la sala, si tenés permiso para manejar la cola.', Music]] as const satisfies readonly (readonly [Accion, string, string, unknown])[];
   // Asignando: la próxima tecla o botón del mouse que se apriete (Esc cancela). Otro clic en el mismo botón también.
   let asignando = $state<{ accion: Accion; cancelar: () => void } | null>(null);
   async function asignar(a: Accion, boton: HTMLButtonElement) {
@@ -92,6 +95,18 @@
     const r = await pedirPermiso();
     permisoNotif = r === 'sin-soporte' ? 'denied' : r;
   }
+  // Transmisión: la calidad con la que arranca (y, transmitiendo, la cambia en vivo) y cómo se ve uno mismo.
+  let calidad = $state(prefs.calidad);
+  const CALIDADES_UI: [Calidad, string, string][] = [['720p30', 'Liviana', 'Internet lenta o PC justa.'], ['720p60', 'Fluida', 'Juegos con poca subida.'],
+    ['1080p30', 'Nítida', 'Textos, código, películas.'], ['1080p60', 'Máxima', 'Juegos. Pide buena subida.']];
+  function elegirCalidad(c: Calidad) {
+    calidad = c;
+    guardarPrefs({ calidad: c });
+    if (voz.transmitiendo && voz.calidadEnVivo) void cambiarCalidad(c);
+  }
+  const PREVIAS: [ModoPrevia, string, string][] = [['grande', 'Grande, como las demás', 'Una transmisión más en la sala.'],
+    ['chica', 'Chica, abajo', 'Un recuadro abajo de las tarjetas.'], ['oculta', 'Oculta', 'No te ves; los demás sí.']];
+  let avisoCorte = $state(prefs.avisoCorte);
   let desactivar = $state(false);
   let listaBloqueados = $state(bloqueados());
   let borrar = $state<0 | 1 | 2>(0);
@@ -174,13 +189,6 @@
           {#each conPredeterminado(lista.salidas) as x (x.deviceId)}<option value={x.deviceId}>{x.label || 'Altavoz'}</option>{/each}
         </select>
       </label>
-      {#if lista.camaras.length}
-        <label>Cámara
-          <select value={lista.camaras.some((x) => x.deviceId === prefs.camara) ? prefs.camara : lista.camaras[0].deviceId} onchange={(e) => elegirCamara(e.currentTarget.value)}>
-            {#each lista.camaras as x (x.deviceId)}<option value={x.deviceId}>{x.label || 'Cámara'}</option>{/each}
-          </select>
-        </label>
-      {/if}
       <label class="casilla"><input type="checkbox" class="switch" checked={voz.supresion} onchange={(e) => cambiarSupresion(e.currentTarget.checked)} /> Supresión de ruido</label>
       <!-- Normal = RNNoise (por defecto). Fuerte = DeepFilterNet: saca más ruido pero usa más el procesador. En el celular va
            el filtro del teléfono, así que no se ofrece. -->
@@ -199,33 +207,81 @@
       <MedidorMic {entrada} gananciaDb={esCelular ? 0 : dbDePorcentaje(pctMic)} />
     </section>
 
+  {:else if solapa === 'camara'}
+    <ConfigCamara />
+
   {:else if solapa === 'atajos'}
     <section>
-      <p class="ayuda">Andan con la app atrás o en la bandeja, mientras estés en una sala de voz. Usá una tecla que no escribas (F13 a F24, Pausa,
-        las del teclado numérico) o un botón del mouse. Con un juego abierto como administrador, Windows no los deja pasar.</p>
-      {#each ACCIONES as [id, texto, ayuda] (id)}
-        <div class="item"><span>{texto}<small>{ayuda}</small></span>
-          <span class="atajo">
-            <button class:esperando={asignando?.accion === id} onclick={(e) => asignar(id, e.currentTarget)}>
-              {asignando?.accion === id ? 'Apretá una tecla o botón…' : atajos[id]?.nombre ?? 'Sin asignar'}</button>
-            <!-- La ✕ siempre ocupa su lugar (escondida si no hay atajo): si no, al asignar uno el botón se corría. -->
-            <button class="icono" class:sin={!atajos[id] || asignando?.accion === id} aria-label={`Quitar el atajo de ${texto}`} title="Quitar" onclick={() => guardarAtajo(id, null)}><X size={16} strokeWidth={1.75} /></button>
-          </span></div>
-      {/each}
+      <p class="aviso"><Info size={16} strokeWidth={1.75} /><span>Andan con la app atrás o en la bandeja, mientras estés en una sala de voz. Usá una tecla que no escribas
+        (F13 a F24, Pausa, las del teclado numérico) o un botón del mouse. Con un juego abierto como administrador, Windows no los deja pasar.</span></p>
+      <div class="filas">
+        {#each ACCIONES as [id, texto, ayuda, Icono] (id)}
+          {@const t = atajos[id]}
+          <div class="fila-op"><span class="ic"><Icono size={18} strokeWidth={1.75} /></span><span class="txt">{texto}<small>{ayuda}</small></span>
+            <span class="atajo">
+              <button class="tecla" class:vacia={!t} class:esperando={asignando?.accion === id} onclick={(e) => asignar(id, e.currentTarget)}>
+                {#if asignando?.accion === id}Apretá una tecla o botón…
+                {:else if !t}<Plus size={14} strokeWidth={2} />Asignar atajo
+                {:else if t.codigo >= BOTONES_MOUSE}<Mouse size={15} strokeWidth={1.75} />{t.nombre}
+                {:else}<Keyboard size={15} strokeWidth={1.75} /><kbd>{t.nombre}</kbd>{/if}</button>
+              <!-- La ✕ siempre ocupa su lugar (escondida si no hay atajo): si no, al asignar uno el botón se corría. -->
+              <button class="icono" class:sin={!t || asignando?.accion === id} aria-label={`Quitar el atajo de ${texto}`} title="Quitar" onclick={() => guardarAtajo(id, null)}><X size={16} strokeWidth={1.75} /></button>
+            </span></div>
+        {/each}
+      </div>
     </section>
 
   {:else if solapa === 'transmision'}
     <section>
-      <label class="casilla"><input type="checkbox" class="switch" checked={voz.vistaPrevia} onchange={(e) => vistaPrevia(e.currentTarget.checked)} /> Mostrar vista previa de mi transmisión</label>
+      <h3>Calidad de la pantalla</h3>
+      <div class="cartas cuatro" role="radiogroup" aria-label="Calidad de la pantalla">
+        {#each CALIDADES_UI as [c, nombre, texto] (c)}
+          <button class="plano modo calidad" role="radio" aria-checked={calidad === c} onclick={() => elegirCalidad(c)}>
+            <strong>{CALIDADES[c].alto}p</strong><span class="fps num">{CALIDADES[c].fps} fps · {nombre}</span><small>{texto}</small>
+            {#if calidad === c}<span class="tilde"><Check size={14} strokeWidth={2.5} /></span>{/if}
+          </button>
+        {/each}
+      </div>
+    </section>
+    <section>
+      <h3>Tu vista previa</h3>
+      <div class="cartas tres" role="radiogroup" aria-label="Tu vista previa">
+        {#each PREVIAS as [m, nombre, texto] (m)}
+          <button class="plano modo" role="radio" aria-checked={voz.previa === m} onclick={() => vistaPrevia(m)}>
+            <span class="mini-previa {m}" aria-hidden="true"><span></span><span></span></span>
+            <strong>{nombre}</strong><small>{texto}</small>
+            {#if voz.previa === m}<span class="tilde"><Check size={14} strokeWidth={2.5} /></span>{/if}
+          </button>
+        {/each}
+      </div>
+      <div class="filas">
+        <label class="fila-op"><span class="ic"><Radio size={18} strokeWidth={1.75} /></span><span class="txt">Avisarme si se corta<small>Suenan dos notas que bajan si tu transmisión se cae sin que la cortes.</small></span>
+          <input type="checkbox" class="switch" bind:checked={avisoCorte} onchange={() => guardarPrefs({ avisoCorte })} /></label>
+      </div>
     </section>
 
   {:else if solapa === 'notificaciones'}
-    <section>
-      <label class="casilla"><input type="checkbox" class="switch" checked={prefs.notificaciones} onchange={(e) => cambiarNotificaciones(e.currentTarget)} /> Notificaciones de escritorio
-        {#if permisoNotif === 'denied'}<small class="bloqueadas">Bloqueadas en el navegador: habilitalas desde el candado de la barra de direcciones.</small>{/if}</label>
-      <label class="casilla"><input type="checkbox" class="switch" checked={prefs.sonidoMensajes} onchange={(e) => guardarPrefs({ sonidoMensajes: e.currentTarget.checked })} /> Sonido de las notificaciones</label>
-      <label class="casilla"><input type="checkbox" class="switch" checked={prefs.avisoMensajes} onchange={(e) => guardarPrefs({ avisoMensajes: e.currentTarget.checked })} /> Avisar los mensajes nuevos</label>
-      <label class="casilla"><input type="checkbox" class="switch" checked={prefs.avisoMenciones} onchange={(e) => guardarPrefs({ avisoMenciones: e.currentTarget.checked })} /> Avisar cuando me mencionan con @</label>
+    <section class="notifs">
+      <div class="col">
+        <label class="fila-op permiso"><span class="ic"><Bell size={18} strokeWidth={1.75} /></span>
+          <span class="txt">Notificaciones de escritorio {#if prefs.notificaciones}<span class="pill" class:mal={permisoNotif === 'denied'}>{permisoNotif === 'denied' ? 'Bloqueadas' : 'Permitidas'}</span>{/if}
+            <small>{permisoNotif === 'denied' ? 'Bloqueadas en el navegador: habilitalas desde el candado de la barra de direcciones.' : 'Te avisan aunque Thunderop esté minimizada.'}</small></span>
+          <input type="checkbox" class="switch" checked={prefs.notificaciones} onchange={(e) => { prefs.notificaciones = e.currentTarget.checked; void cambiarNotificaciones(e.currentTarget); }} /></label>
+        <h3>Qué te avisa</h3>
+        <div class="filas">
+          <label class="fila-op"><span class="ic"><MessageSquare size={18} strokeWidth={1.75} /></span><span class="txt">Mensajes nuevos<small>En los chats de tus grupos y en los privados.</small></span>
+            <input type="checkbox" class="switch" checked={prefs.avisoMensajes} onchange={(e) => guardarPrefs({ avisoMensajes: e.currentTarget.checked })} /></label>
+          <label class="fila-op"><span class="ic"><AtSign size={18} strokeWidth={1.75} /></span><span class="txt">Cuando me mencionan con @<small>Aunque tengas silenciado ese chat.</small></span>
+            <input type="checkbox" class="switch" checked={prefs.avisoMenciones} onchange={(e) => guardarPrefs({ avisoMenciones: e.currentTarget.checked })} /></label>
+          <label class="fila-op"><span class="ic"><Volume2 size={18} strokeWidth={1.75} /></span><span class="txt">Con sonido<small>Un aviso cortito al llegar.</small></span>
+            <input type="checkbox" class="switch" checked={prefs.sonidoMensajes} onchange={(e) => guardarPrefs({ sonidoMensajes: e.currentTarget.checked })} /></label>
+        </div>
+      </div>
+      <div class="col">
+        <h3>Así se ve</h3>
+        <div class="ejemplo" aria-hidden="true"><span class="av"></span><span><strong>Lauta · #general</strong><span>@{u?.username ?? 'vos'} ¿te sumás a una?</span><small>Thunderop · ahora</small></span></div>
+        <button onclick={() => void probarNotificacion()}><Play size={15} strokeWidth={1.75} />Probar una notificación</button>
+      </div>
     </section>
 
   {:else if solapa === 'apariencia'}
@@ -275,7 +331,6 @@
   section { display: flex; flex-direction: column; gap: 12px; }
   form { display: flex; flex-direction: column; gap: 10px; max-width: 360px; }
   .casilla { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .bloqueadas { flex-basis: 100%; color: var(--ausente); }
   small { display: block; color: var(--tenue); font-size: 12px; margin-top: 2px; }
   input[type='range'] { padding: 0; background: none; }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 24px; margin: 0; }
@@ -315,12 +370,49 @@
   :global([data-modo='moderno']) .tilde { animation: pop 260ms var(--curva-resorte); }
   @keyframes pop { from { transform: scale(.5); opacity: 0; } }
   .opciones { display: flex; gap: 4px; }
-  .ayuda { margin: 0; color: var(--tenue); font-size: 13px; line-height: 1.5; }
+  /* Filas con ícono, texto y control (atajos, transmisión, notificaciones). */
+  .filas { display: flex; flex-direction: column; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); }
+  .fila-op { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 12px 14px; color: var(--texto); font-weight: 600; }
+  .filas > .fila-op + .fila-op { border-top: 1px solid var(--borde); }
+  .fila-op .txt { flex: 1; min-width: 0; }
+  .fila-op small { font-weight: 450; }
+  .ic { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: var(--radio-tarjeta); background: var(--acento-suave); color: var(--acento-texto); }
+  .aviso { display: flex; gap: 10px; margin: 0; padding: 12px 14px; color: var(--tenue); font-size: 13px; line-height: 1.5; background: var(--hondo); border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); }
+  .aviso :global(svg) { flex: none; margin-top: 2px; color: var(--acento-texto); }
   .atajo { display: flex; align-items: center; gap: 4px; flex: none; }
-  /* Ancho fijo: con nombres largos ("Botón lateral de atrás") los botones de cada fila quedaban de distinto ancho. */
-  .atajo button:not(.icono) { width: 240px; justify-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Como una tecla de verdad. Ancho fijo: con nombres largos ("Botón lateral de atrás") quedaban de distinto ancho. */
+  .tecla { width: 230px; justify-content: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650;
+    background: linear-gradient(var(--elevado-2), var(--elevado)); border: 1px solid var(--borde-fuerte); box-shadow: inset 0 -3px 0 rgb(0 0 0 / .35); }
+  .tecla kbd { font: inherit; font-size: 12px; padding: 1px 7px; border-radius: 5px; background: var(--hover-fuerte); border: 1px solid var(--borde-fuerte); }
+  .tecla.vacia { background: none; box-shadow: none; border-style: dashed; color: var(--apagado); font-weight: 550; }
+  .tecla.esperando { border-color: var(--acento); color: var(--acento-texto); box-shadow: 0 0 0 3px var(--acento-suave); }
   .atajo .sin { visibility: hidden; }
-  .atajo .esperando { border-color: var(--acento); color: var(--acento); }
+  .cartas { display: grid; gap: 10px; }
+  .cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 768px) { .cuatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tres { grid-template-columns: minmax(0, 1fr); } }
+  .calidad { justify-content: flex-start; }
+  .modo.calidad strong { margin-top: 0; font-size: 17px; }
+  .fps { font-size: 12px; font-weight: 600; color: var(--acento-texto); }
+  .mini-previa { display: grid; gap: 4px; height: 64px; padding: 6px; background: var(--hondo); border-radius: var(--radio-menu); }
+  .mini-previa span { background: var(--panel); border-radius: 3px; }
+  .mini-previa span:last-child { background: var(--acento); }
+  .mini-previa.grande { grid-template-columns: 1fr 1fr; }
+  .mini-previa.chica { grid-template-rows: 1fr 30%; }
+  .mini-previa.chica span:last-child { width: 40%; }
+  .mini-previa.oculta span:last-child { display: none; }
+  .notifs { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; }
+  @media (max-width: 768px) { .notifs { grid-template-columns: minmax(0, 1fr); } }
+  .col { display: flex; flex-direction: column; gap: 12px; }
+  .permiso { border: 1px solid color-mix(in srgb, var(--acento) 35%, transparent); border-radius: var(--radio-tarjeta);
+    background: linear-gradient(120deg, color-mix(in srgb, var(--acento) 18%, var(--superficie)), var(--superficie)); }
+  .pill { margin-left: 4px; padding: 1px 8px; border-radius: var(--radio-pildora); font-size: 11.5px; font-weight: 650; color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, transparent); }
+  .pill.mal { color: var(--ausente); background: color-mix(in srgb, var(--ausente) 16%, transparent); }
+  .ejemplo { display: flex; gap: 10px; padding: 12px; border-radius: var(--radio-tarjeta); background: var(--elevado); border: 1px solid var(--borde-fuerte); box-shadow: var(--sombra-2); font-size: 13px; }
+  .ejemplo .av { flex: none; width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #f59e0b, #ef4444); }
+  .ejemplo > span:last-child { display: flex; flex-direction: column; min-width: 0; color: var(--tenue); }
+  .ejemplo strong { color: var(--texto); }
+  .ejemplo small { margin-top: 2px; color: var(--apagado); font-size: 11px; }
   .opciones button { padding: 4px 12px; border: 1px solid var(--borde); }
   .opciones [aria-checked='true'] { border-color: var(--acento); background: var(--acento-suave); }
 </style>

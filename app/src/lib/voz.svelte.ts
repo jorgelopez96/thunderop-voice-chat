@@ -3,25 +3,25 @@ import type { LocalAudioTrack, LocalVideoTrack, Participant, RemoteTrack, Remote
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { pb } from './pb';
 import { mensajeError } from './sesion.svelte';
-import { leerPrefs, guardarPrefs, CALIDADES, volumenPantallaDe, guardarVolumenPantalla, type Calidad, type CalidadCam, type FondoCam } from './prefs';
+import { leerPrefs, guardarPrefs, CALIDADES, volumenPantallaDe, guardarVolumenPantalla, type Calidad, type CalidadCam, type FondoCam, type ModoPrevia, type TonoCam } from './prefs';
 import { iniciarAudioPantalla, detenerAudioPantalla } from './audioPantalla';
 import { mensajeTransmision } from './transmision';
 import { duenio, esPantallaNativa, iniciarNativo, detenerNativo, calidadNativo, cortarSimulado, SUFIJO_PANTALLA } from './transmisorNativo';
 import { esCelular } from './plataforma.svelte';
 import { empezarLlamada, micEnPantalla, terminarLlamada } from './segundoPlano';
-import { POR_DEFECTO, ajustar, escribirCam, leerCam, type Cam } from './camEnPantalla';
+import { ajustar, escribirCam, inicioCam, leerCam, type Cam } from './camEnPantalla';
 
 /** `silenciado`: no está mandando audio (muteado, sin permiso del dueño o sin micrófono publicado). */
 /** `pantalla`: sid de la pantalla que comparte. `espectadores`: cuántos lo están mirando. `camara`: sid de su cámara prendida. */
-export type Participante = { id: string; nombre: string; hablando: boolean; silenciado: boolean; ensordecido: boolean; camara: string | undefined; giro: number; local: boolean; transmite: boolean; pantalla: string | undefined; espectadores: number };
+export type Participante = { id: string; nombre: string; hablando: boolean; silenciado: boolean; ensordecido: boolean; camara: string | undefined; giro: number; tono: TonoCam; local: boolean; transmite: boolean; pantalla: string | undefined; espectadores: number };
 
 /** `sinPermiso`: el dueño nos silenció (los permisos de LiveKit no dejan publicar el micrófono). `viendo`: sids de las pantallas que miramos
  *  (en el orden en que se eligieron). */
 /** `sinSonido`: el navegador no deja reproducir hasta que se toque la pantalla (celular que volvió solo a la llamada). */
-export const voz = $state<{ salaId: string | null; salaNombre: string; grupoId: string | null; conectando: boolean; error: string; muteado: boolean; ensordecido: boolean; sinPermiso: boolean; supresion: boolean; supresionFuerte: boolean; participantes: Participante[]; senal: 'buena' | 'regular' | 'mala'; transmitiendo: boolean; viendo: string[]; vistaPrevia: boolean; calidadEnVivo: Calidad | null; sinSonido: boolean; camara: boolean; giroCam: number; camEnPantalla: Cam | null;
-  previaCam: boolean; fondoCam: FondoCam; fondoListo: boolean; fondoSoportado: boolean; camTrasera: boolean }>({
-  salaId: null, salaNombre: '', grupoId: null, conectando: false, error: '', muteado: false, ensordecido: false, sinPermiso: false, supresion: leerPrefs().supresion, supresionFuerte: leerPrefs().supresionFuerte, participantes: [], senal: 'buena', transmitiendo: false, viendo: [], vistaPrevia: leerPrefs().vistaPrevia, calidadEnVivo: null, sinSonido: false, camara: false, giroCam: 0, camEnPantalla: null,
-  previaCam: false, fondoCam: leerPrefs().fondoCam, fondoListo: true, fondoSoportado: true, camTrasera: false,
+export const voz = $state<{ salaId: string | null; salaNombre: string; grupoId: string | null; conectando: boolean; error: string; muteado: boolean; ensordecido: boolean; sinPermiso: boolean; supresion: boolean; supresionFuerte: boolean; participantes: Participante[]; senal: 'buena' | 'regular' | 'mala'; transmitiendo: boolean; viendo: string[]; previa: ModoPrevia; calidadEnVivo: Calidad | null; sinSonido: boolean; camara: boolean; giroCam: number; camEnPantalla: Cam | null;
+  previaCam: boolean; fondoCam: FondoCam; fondoListo: boolean; fondoSoportado: boolean; camTrasera: boolean; tonoCam: TonoCam; espejoCam: boolean }>({
+  salaId: null, salaNombre: '', grupoId: null, conectando: false, error: '', muteado: false, ensordecido: false, sinPermiso: false, supresion: leerPrefs().supresion, supresionFuerte: leerPrefs().supresionFuerte, participantes: [], senal: 'buena', transmitiendo: false, viendo: [], previa: leerPrefs().previa, calidadEnVivo: null, sinSonido: false, camara: false, giroCam: 0, camEnPantalla: null,
+  previaCam: false, fondoCam: leerPrefs().fondoCam, fondoListo: true, fondoSoportado: true, camTrasera: false, tonoCam: leerPrefs().tonoCam, espejoCam: leerPrefs().espejoCam,
 });
 
 // LiveKit se carga recién al entrar a la voz: el arranque de la app no lo paga. Mientras haya `room`, `lk` está cargado.
@@ -71,7 +71,7 @@ function actualizar() {
     return { id: x.identity, nombre: x.name || x.identity, hablando: hablandoAhora(x), silenciado: !x.isMicrophoneEnabled, local,
       // Ensordecido viaja como atributo (las apps viejas no lo mandan: se ven como antes).
       ensordecido: local ? voz.ensordecido : x.attributes.ensordecido === '1', camara: cam && !cam.isMuted ? cam.trackSid : undefined,
-      giro: local ? voz.giroCam : Number(x.attributes.giroCam) || 0,
+      giro: local ? voz.giroCam : Number(x.attributes.giroCam) || 0, tono: local ? voz.tonoCam : tonoDe(x.attributes.tonoCam),
       transmite: !!pantalla || (local && voz.transmitiendo), pantalla, espectadores: mirando.filter((m) => duenio(m) === x.identity).length };
   };
   // El transmisor nativo no es una persona: su pantalla se le muestra a su dueño.
@@ -82,7 +82,7 @@ function actualizar() {
   const perm = room.localParticipant.permissions;
   voz.sinPermiso = !!perm && (!perm.canPublish || (perm.canPublishSources.length > 0
     && !perm.canPublishSources.map(lk.Track.sourceFromProto).includes(lk.Track.Source.Microphone)));
-  previaNativa(r)?.setSubscribed(nativo && voz.transmitiendo && voz.vistaPrevia);
+  previaNativa(r)?.setSubscribed(nativo && voz.transmitiendo && voz.previa !== 'oculta');
 }
 
 /** La pantalla del transmisor nativo propio. Para la vista previa hay que suscribirse (bajarla entera: sin simulcast
@@ -299,6 +299,8 @@ export async function entrarVoz(roomId: string, salaNombre = '', grupoId: string
   // ids vienen vacíos y la salida guardada no se aplicaba (todo sonaba por la predeterminada de Windows).
   // Si ya no existe, setSinkId falla y se sigue con la predeterminada.
   if (vigente()) aplicarSalida();
+  // "Prender la cámara al entrar": abre la vista previa (nadie la ve hasta tocar Compartir). Al reconectar solo, no.
+  if (vigente() && !vuelta && leerPrefs().camAlEntrar) void abrirPreviaCamara();
 }
 
 export function salirVoz() {
@@ -502,6 +504,8 @@ async function arrancarNativo(r: Room, c: AudioContext, mio: number, calidad: Ca
     void despublicarAudio(r);
     actualizar();
     voz.error = mensajeTransmision(codigo);
+    // Se cortó sin que lo pidiera: dos notas que bajan (se puede apagar en Configuración → Transmisión).
+    if (leerPrefs().avisoCorte) { tono(700, 520); tono(520, 330, 0.2); }
   });
   if (res !== 'ok') { if (vigente()) voz.error = mensajeTransmision(res); return; }
   if (!vigente()) { void detenerNativo(); return; }
@@ -617,8 +621,9 @@ async function camEnTransmision(si: boolean) {
     }
     if (!voz.camara) return; // sin cámara: la transmisión sigue sola (el aviso ya salió)
     calidadCamara(r, true);
-    voz.camEnPantalla = POR_DEFECTO;
-    await r.localParticipant.setAttributes({ camEnPantalla: escribirCam(POR_DEFECTO) }).catch(() => {});
+    const { camEsquina, camTamano } = leerPrefs();
+    voz.camEnPantalla = inicioCam(camEsquina, camTamano);
+    await r.localParticipant.setAttributes({ camEnPantalla: escribirCam(voz.camEnPantalla) }).catch(() => {});
     return;
   }
   if (!voz.camEnPantalla && !camPorTransmision) return;
@@ -651,11 +656,11 @@ export function moverCamEnPantalla(c: Cam) {
 }
 
 /** La cámara que va encima de la pantalla de `identidad` (dueño), si la transmite con "Pantalla + cámara". */
-export function camSobrePantalla(identidad: string): { cam: Cam; pista: Track } | undefined {
+export function camSobrePantalla(identidad: string): { cam: Cam; pista: Track; tono: TonoCam } | undefined {
   const x = room?.remoteParticipants.get(identidad);
   const cam = leerCam(x?.attributes.camEnPantalla);
   const pista = x?.getTrackPublication(lk.Track.Source.Camera)?.track;
-  return cam && pista ? { cam, pista } : undefined;
+  return cam && pista ? { cam, pista, tono: tonoDe(x?.attributes.tonoCam) } : undefined;
 }
 
 const pubPantalla = (sid: string) => {
@@ -695,7 +700,8 @@ export function pistaPantallaPropia(): Track | undefined {
 }
 
 /** Muestra u oculta la vista previa de nuestra transmisión (se guarda). */
-export function vistaPrevia(v: boolean) { voz.vistaPrevia = v; guardarPrefs({ vistaPrevia: v }); actualizar(); }
+/** Cómo se ve uno su propia transmisión: grande (como las de los demás), chica u oculta. */
+export function vistaPrevia(v: ModoPrevia) { voz.previa = v; guardarPrefs({ previa: v }); actualizar(); }
 
 /** Volumen del sonido de la pantalla de `identidad` (0 a 2). Se recuerda por persona para las próximas transmisiones. */
 export function volumenPantalla(identidad: string, v: number) {
@@ -710,6 +716,7 @@ function reenviarAtributos(r: Room) {
   if (voz.ensordecido) a.ensordecido = '1';
   if (voz.camEnPantalla) a.camEnPantalla = escribirCam(voz.camEnPantalla);
   if (voz.giroCam) a.giroCam = String(voz.giroCam);
+  if (voz.tonoCam !== 'natural') a.tonoCam = voz.tonoCam;
   if (Object.keys(a).length) r.localParticipant.setAttributes(a).catch(() => {});
 }
 
@@ -788,6 +795,28 @@ async function publicarCamara(r: Room, t: LocalVideoTrack) {
     await soltar(t);
   } finally { camOcupada = false; }
   actualizar();
+}
+
+// Configuración → Cámara: la cámara con el fondo guardado, para probarla sin compartirla (también fuera de una llamada).
+let camPrueba = $state.raw<LocalVideoTrack | undefined>(undefined);
+let genPrueba = 0;
+export const pistaPruebaCam = () => camPrueba;
+/** Abre la cámara de prueba; devuelve el error para mostrar, si no se pudo. */
+export async function abrirPruebaCamara(): Promise<string | undefined> {
+  const g = ++genPrueba;
+  try {
+    if (!lk) lk = await import('livekit-client');
+    const t = await crearPistaCamara();
+    if (g !== genPrueba) { await soltar(t); return; } // se cerró mientras abría
+    camPrueba = t;
+    await alinearFondo(t);
+  } catch (e) { return g === genPrueba ? errorCamara(e) : undefined; }
+}
+export function cerrarPruebaCamara() {
+  genPrueba++;
+  const t = camPrueba;
+  camPrueba = undefined;
+  if (t) void soltar(t);
 }
 
 /** La pista de la vista previa (solo mientras está abierta y la cámara ya arrancó). */
@@ -877,6 +906,7 @@ export async function voltearCamara() {
 export async function cambiarFondo(f: FondoCam) {
   guardarPrefs({ fondoCam: f });
   voz.fondoCam = f;
+  if (camPrueba) void alinearFondo(camPrueba);
   const t = camPrevia ?? camPublicada();
   if (!t) return; // todavía abriendo o publicando: alinearFondo lo pone cuando llega
   try {
@@ -885,6 +915,17 @@ export async function cambiarFondo(f: FondoCam) {
     await lib.aplicarFondo(t, f, marcarListo);
   } catch { voz.fondoSoportado = false; voz.fondoListo = true; }
 }
+
+const tonoDe = (s: string | undefined): TonoCam => (s === 'calido' || s === 'frio' || s === 'byn' ? s : 'natural');
+/** Tono de la cámara propia: se guarda y viaja como atributo (cada uno lo aplica al mostrarla, como el giro). */
+export function cambiarTono(t: TonoCam) {
+  voz.tonoCam = t;
+  guardarPrefs({ tonoCam: t });
+  room?.localParticipant.setAttributes({ tonoCam: t === 'natural' ? '' : t }).catch(() => {});
+  actualizar();
+}
+/** Verse en espejo (solo para uno: a los demás les llega derecha). */
+export function cambiarEspejo(si: boolean) { voz.espejoCam = si; guardarPrefs({ espejoCam: si }); }
 
 /** Gira la cámara un cuarto de vuelta para todos (celular: el iPhone la manda parada aunque se lo ponga de costado).
  *  No toca el video: viaja como atributo y cada uno lo gira al mostrarlo (Voz.svelte, data-giro). */
@@ -912,6 +953,7 @@ export function calidadCamaraDe(identidad: string, c: CalidadCam | null) {
 /** Cambia la cámara (se guarda); si está prendida, sigue con la nueva. */
 export async function elegirCamara(deviceId: string) {
   guardarPrefs({ camara: deviceId });
+  if (camPrueba) await camPrueba.setDeviceId(deviceId).catch(() => {});
   if (camPrevia) await camPrevia.setDeviceId(deviceId).catch(() => {});
   else if (voz.camara) await room?.switchActiveDevice('videoinput', deviceId).catch(() => {});
 }

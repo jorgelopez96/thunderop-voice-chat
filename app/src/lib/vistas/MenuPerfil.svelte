@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Apodo from './Apodo.svelte';
   import { cerrarAfuera } from '../afuera';
   import Avatar from './Avatar.svelte';
   import { esEscritorio } from '../plataforma.svelte';
@@ -63,13 +64,13 @@
 <!-- Menú nativo (popover): se cierra solo al tocar afuera o con Esc. -->
 <button class="plano yo" popovertarget="menu-perfil">
   {#if u}<Avatar usuario={u} tam={28} />{/if}
-  <span style="color:{u?.color || 'inherit'}">{u?.name}</span><Insignia usuario={u ?? undefined} />
+  <span style="color:{u?.color || 'inherit'}"><Apodo nombre={u?.name ?? ''} fuente={u?.fuente} /></span><Insignia usuario={u ?? undefined} />
 </button>
 <div id="menu-perfil" popover bind:this={menu} ontoggle={(e) => { if (e.newState === 'closed') { escribiendo = false; eligiendoPausa = false; error = ''; } }}>
   {#if u}
     <div class="cabecera">
       <Avatar usuario={u} tam={40} />
-      <span class="quien"><strong style:color={u.color || undefined}>{u.name}<Insignia usuario={u} /></strong>
+      <span class="quien"><strong style:color={u.color || undefined}><Apodo nombre={u.name} fuente={u.fuente} /><Insignia usuario={u} /></strong>
         <small>@{u.username}<button class="plano enlace" onclick={() => copiar('usuario', () => u.username)}>{copiado === 'usuario' ? 'Copiado' : 'Copiar'}</button></small></span>
     </div>
     {#if escribiendo}
@@ -154,5 +155,7 @@
   .editar[open] { display: flex; flex-direction: column; gap: 16px; }
   .novedades { width: min(560px, 94vw); max-width: none; padding: 20px 24px 24px; }
   .novedades[open] { display: flex; flex-direction: column; gap: 8px; }
+  /* En el modal la ✕ va en la esquina: la versión y la fecha bajan abajo del título para que no se pisen. */
+  .novedades :global(.encabezado) { flex-direction: column; align-items: flex-start; gap: 2px; padding-right: 40px; }
   .novedades .cerrar-modal { position: absolute; top: 14px; right: 14px; }
 </style>

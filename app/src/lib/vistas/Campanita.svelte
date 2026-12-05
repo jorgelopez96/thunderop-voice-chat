@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Apodo from './Apodo.svelte';
   import { Bell, RefreshCw } from '@lucide/svelte';
   import { amigos, aceptar, quitar } from '../amigos.svelte';
   import { actualizacion, reiniciarParaActualizar } from '../actualizacion.svelte';
@@ -42,7 +43,7 @@
   {#each amigos.recibidas as s (s.id)}
     <div class="fila">
       <Avatar usuario={s.usuario} tam={28} />
-      <span class="nombre" style="color:{s.usuario.color || 'inherit'}">{s.usuario.name}<Insignia usuario={s.usuario} /></span>
+      <span class="nombre" style="color:{s.usuario.color || 'inherit'}"><Apodo nombre={s.usuario.name} fuente={s.usuario.fuente} /><Insignia usuario={s.usuario} /></span>
       <button onclick={() => hacer(aceptar(s.id))}>Aceptar</button>
       <button class="plano" onclick={() => hacer(quitar(s.id))}>Rechazar</button>
     </div>

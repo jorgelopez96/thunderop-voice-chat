@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Apodo from './Apodo.svelte';
   import { cerrarAfuera } from '../afuera';
   import { invitacionEnTexto } from '../invitacion';
   import TarjetaInvitacion from './TarjetaInvitacion.svelte';
@@ -301,7 +302,7 @@
         {:else}<img class="avatar" src={foto(a)} alt="" />{/if}
         <div class="cuerpo">
           {#if !sigue}<header>
-            <strong style="color:{a?.color || 'var(--tenue)'}">{a ? a.name : 'Ex miembro'}</strong><Insignia usuario={a} />
+            <strong style="color:{a?.color || 'var(--tenue)'}">{#if a}<Apodo nombre={a.name} fuente={a.fuente} />{:else}Ex miembro{/if}</strong><Insignia usuario={a} />
             <time>{hora(m)}</time>
           </header>{/if}
           {#if m.respondeA}

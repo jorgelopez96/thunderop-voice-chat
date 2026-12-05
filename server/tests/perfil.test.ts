@@ -21,6 +21,14 @@ describe('perfil de usuario', () => {
       .rejects.toMatchObject({ status: 404 });
   });
 
+  it('estilo de letra del apodo: uno de la lista o ninguno', async () => {
+    const a = await h.nuevoUsuario('ana');
+    const id = a.authStore.record!.id;
+    expect((await a.collection('users').update(id, { fuente: 'gotica' })).fuente).toBe('gotica');
+    await expect(a.collection('users').update(id, { fuente: 'comic-sans' })).rejects.toMatchObject({ status: 400 });
+    expect((await a.collection('users').update(id, { fuente: '' })).fuente).toBe('');
+  });
+
   it('rejects bad color', async () => {
     const a = await h.nuevoUsuario('ana');
     await expect(a.collection('users').update(a.authStore.record!.id, { color: 'rojo' }))

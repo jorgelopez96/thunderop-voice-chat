@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Apodo from './Apodo.svelte';
   import EstadoVoz from './EstadoVoz.svelte';
   import { Plus, Search, Volume2, Hash, UserPlus, Users } from '@lucide/svelte';
   import type { RecordModel } from 'pocketbase';
@@ -207,7 +208,7 @@
             {#each charla as m (m.id)}
               {@const a = m.expand?.author}
               <span class="m">{#if a}<Avatar usuario={a} tam={36} />{/if}
-                <span><b style="color:{a?.color || 'var(--texto)'}">{a?.name ?? 'Alguien'}</b><span class="donde"><Hash size={12} strokeWidth={2} />{m.expand?.room?.name}</span><time class="num">{cuando(m.created)}</time>
+                <span><b style="color:{a?.color || 'var(--texto)'}">{#if a}<Apodo nombre={a.name} fuente={a.fuente} />{:else}Alguien{/if}</b><span class="donde"><Hash size={12} strokeWidth={2} />{m.expand?.room?.name}</span><time class="num">{cuando(m.created)}</time>
                   <span class="texto">{resumen(m)}</span></span></span>
             {/each}
           </button>

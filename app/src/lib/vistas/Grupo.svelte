@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Apodo from './Apodo.svelte';
   import MenuPersona from './MenuPersona.svelte';
   import { cerrarAfuera } from '../afuera';
   import EstadoVoz from './EstadoVoz.svelte';
@@ -165,7 +166,7 @@
       <ul class="quienes">{#each q as p (p.id)}{@const m = miembro(p.id)}
         <!-- stopPropagation: si no, el clic derecho (o mantener apretado) también abría el menú de la sala de afuera. -->
         <li oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); menuPersona?.abrir(e.clientX, e.clientY, p); }}
-          onpointerdown={(e) => e.stopPropagation()} use:mantener={(x, y) => menuPersona?.abrir(x, y, p)}>{#if m}<Avatar usuario={m} tam={20} hablando={p.hablando} />{/if}<span>{p.nombre}</span>
+          onpointerdown={(e) => e.stopPropagation()} use:mantener={(x, y) => menuPersona?.abrir(x, y, p)}>{#if m}<Avatar usuario={m} tam={20} hablando={p.hablando} />{/if}<span><Apodo nombre={m?.name || p.nombre} fuente={m?.fuente} /></span>
           <EstadoVoz silenciado={p.silenciado} ensordecido={p.ensordecido} camara={!!p.camara} />
           {#if p.transmite}<Monitor size={14} strokeWidth={1.75} color="var(--cian)" aria-label="Transmitiendo" />{/if}</li>
       {/each}</ul>

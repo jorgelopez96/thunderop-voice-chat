@@ -4,12 +4,13 @@ export type Novedad = { version: string; fecha: string; cambios: { tipo: 'nuevo'
 
 export const NOVEDADES: Novedad[] = [
   {
-    version: '0.16.0', fecha: '2026-12-05', cambios: [
-      { tipo: 'nuevo', texto: 'Letras en la música: en la vista grande, la pestaña Letra muestra la letra del tema que suena y resalta la línea que se está cantando.' },
-      { tipo: 'nuevo', texto: 'El botón Música te lleva directo a la sala de la llamada, estés en otro grupo, en un chat o en Inicio.' },
-      { tipo: 'arreglo', texto: 'Los controles de la música quedan centrados: la pausa justo debajo de la tapa y el volumen aparte.' },
-      { tipo: 'arreglo', texto: 'En la sala de voz las tarjetas de la gente llenan el espacio, centradas y sin tener que scrollear (también en el celular).' },
-      { tipo: 'arreglo', texto: 'Celular: la música ya no se corre de costado al buscar, los títulos de la cola se leen mejor y el menú Más quedó acomodado.' },
+    version: '0.17.0', fecha: '2026-12-05', cambios: [
+      { tipo: 'nuevo', texto: 'Estilo de letra para tu apodo (negrita, manuscrita, gótica, burbujas y más) y un botón para sumarle un emoji. Te siguen mencionando con @ igual.' },
+      { tipo: 'nuevo', texto: 'Configuración → Cámara: probá tu cámara sin que nadie la vea y dejá elegidos el fondo, el tono, el espejo y en qué esquina va cuando transmitís con cámara.' },
+      { tipo: 'nuevo', texto: 'Tu transmisión se ve grande, como las de los demás. La podés achicar u ocultar, y queda recordado.' },
+      { tipo: 'nuevo', texto: 'Atajo para pausar la música, aviso si tu transmisión se corta y botón para probar las notificaciones.' },
+      { tipo: 'arreglo', texto: 'Transmisión, Notificaciones y Atajos de Configuración, renovadas.' },
+      { tipo: 'arreglo', texto: 'Con la música en grande ya no aparecen las tarjetas de la gente, y en Novedades la ✕ no pisa la fecha.' },
     ],
   },
 ];

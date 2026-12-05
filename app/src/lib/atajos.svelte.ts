@@ -1,15 +1,17 @@
 import { invoke } from '@tauri-apps/api/core';
 import { esWindows } from './plataforma.svelte';
 import { voz, alternarMute, ensordecer } from './voz.svelte';
+import { musica, pausar, reanudar } from './musica/musica.svelte';
+import { puedoEnLaLlamada } from './grupos.svelte';
 
 // Atajos de teclado y mouse que andan con la app atrás (ganchos en src-tauri/src/atajos.rs), solo en la app de escritorio
 // y mientras se está en una sala de voz. Se guardan en este dispositivo: `localStorage['dm.atajos']` = { acción: tecla }.
-export type Accion = 'silenciar' | 'ensordecer' | 'hablar';
+export type Accion = 'silenciar' | 'ensordecer' | 'hablar' | 'musica';
 export type Tecla = { codigo: number; nombre: string };
 const CLAVE = 'dm.atajos';
-const ACCIONES: Accion[] = ['silenciar', 'ensordecer', 'hablar'];
+const ACCIONES: Accion[] = ['silenciar', 'ensordecer', 'hablar', 'musica'];
 export const ESC = 0x1b; // al asignar, cancela
-const BOTONES_MOUSE = 0x1_0000; // los códigos desde acá son botones del mouse, no teclas
+export const BOTONES_MOUSE = 0x1_0000; // los códigos desde acá son botones del mouse, no teclas
 
 function leer(): Partial<Record<Accion, Tecla>> {
   try {
@@ -50,7 +52,10 @@ function alApretar(codigo: number, abajo: boolean) {
     if (abajo && voz.muteado) { porTecla = true; void alternarMute(); }
     else if (!abajo && porTecla) { porTecla = false; if (!voz.muteado) void alternarMute(); }
   } else if (abajo) {
-    if (que === 'silenciar') void alternarMute(); else void ensordecer(!voz.ensordecido);
+    if (que === 'silenciar') void alternarMute();
+    else if (que === 'ensordecer') void ensordecer(!voz.ensordecido);
+    // La música es de toda la sala: solo con el permiso de la cola (como el botón de pausa).
+    else if (musica.actual && puedoEnLaLlamada('cola')) void (musica.pausado ? reanudar() : pausar());
   }
 }
 

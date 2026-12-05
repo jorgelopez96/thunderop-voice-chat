@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Apodo from './Apodo.svelte';
   import MenuPersona from './MenuPersona.svelte';
   import EstadoVoz from './EstadoVoz.svelte';
   import { lleno } from '../rango';
@@ -15,15 +16,16 @@
   import { abrirChat, enviar, borrar } from '../chat.svelte';
   import AhoraSuena from './AhoraSuena.svelte';
   import Chat from './Chat.svelte';
-  import { voz, volumen, silenciar, desconectar, moverA, bloquearVoz, ver, pistaPantallaPropia, pistaCamara, vistaPrevia, moverCamEnPantalla, voltearCamara } from '../voz.svelte';
+  import { voz, volumen, silenciar, desconectar, moverA, bloquearVoz, ver, pistaCamara, vistaPrevia, voltearCamara } from '../voz.svelte';
   import Pantalla from './Pantalla.svelte';
+  import PreviaPropia from './PreviaPropia.svelte';
   import EscenarioYoutube from './EscenarioYoutube.svelte';
   import EscenarioMusica from './EscenarioMusica.svelte';
   import { musica } from '../musica/musica.svelte';
   import { youtube } from '../youtube/youtube.svelte';
   import { completa, entrarPantallaCompleta, salirPantallaCompleta } from '../pantallaCompleta.svelte';
   import Video from './Video.svelte';
-  import { leerPrefs } from '../prefs';
+  import { leerPrefs, FILTRO_TONO } from '../prefs';
   import { abrirEnPunto } from '../menu';
   import { mirar as mirarSala } from '../noLeidos.svelte';
   import { amigos } from '../amigos.svelte';
@@ -39,39 +41,13 @@
 
 
 
-  // "Pantalla + cámara": en la vista previa, la ventanita de la cámara se arrastra (mover) o desde la esquina (tamaño).
-  let previaEl = $state<HTMLElement>();
-  function acomodar(e: PointerEvent, que: 'mover' | 'tamano') {
-    const c = voz.camEnPantalla, caja = previaEl?.getBoundingClientRect();
-    if (!c || !caja) return;
-    e.preventDefault(); e.stopPropagation();
-    const desde = { x: e.clientX, y: e.clientY }, inicio = { ...c };
-    const mover = (ev: PointerEvent) => {
-      const dx = (ev.clientX - desde.x) / caja.width, dy = (ev.clientY - desde.y) / caja.height;
-      moverCamEnPantalla(que === 'mover' ? { ...inicio, x: inicio.x + dx, y: inicio.y + dy } : { ...inicio, w: inicio.w + dx });
-    };
-    const soltar = () => { for (const [t, f] of [['pointermove', mover], ['pointerup', soltar], ['pointercancel', soltar]] as const) window.removeEventListener(t, f as EventListener); };
-    window.addEventListener('pointermove', mover);
-    window.addEventListener('pointerup', soltar);
-    window.addEventListener('pointercancel', soltar);
-  }
-  // Con el teclado: flechas mueven la ventanita y + / − le cambian el tamaño.
-  function acomodarConTeclas(e: KeyboardEvent) {
-    const c = voz.camEnPantalla;
-    if (!c) return;
-    const paso = 0.02;
-    const d: Record<string, Partial<typeof c>> = { ArrowLeft: { x: c.x - paso }, ArrowRight: { x: c.x + paso }, ArrowUp: { y: c.y - paso }, ArrowDown: { y: c.y + paso },
-      '+': { w: c.w + paso }, '=': { w: c.w + paso }, '-': { w: c.w - paso } };
-    if (!d[e.key]) return;
-    e.preventDefault();
-    moverCamEnPantalla({ ...c, ...d[e.key] });
-  }
   // Celular: mantener apretada una tarjeta abre su menú; el toque que termina ese gesto no agranda la cámara.
   let mantuvo = 0;
-  // Vista previa propia; se recalcula cuando cambian los participantes (llega o se va la pista).
-  const propia = $derived((void voz.participantes, voz.transmitiendo && voz.vistaPrevia ? pistaPantallaPropia() : undefined));
 
   // Fondo de la tarjeta: el color del usuario, o un tono derivado del nombre.
+  // Cámara: el tono que eligió cada uno (filtro) y, la propia, en espejo si así se quiere ver (la trasera nunca).
+  const verCam = (p: { tono: keyof typeof FILTRO_TONO; local: boolean }) =>
+    `--filtro:${FILTRO_TONO[p.tono]};--espejo:${p.local && voz.espejoCam && !voz.camTrasera ? -1 : 1}`;
   const fondo = (color: string | undefined, nombre: string) =>
     `color-mix(in srgb, ${color || `hsl(${[...nombre].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)} 45% 40%)`} 35%, var(--panel))`;
 
@@ -94,8 +70,11 @@
   // Si la cámara agrandada se apaga (o esa persona se va), se sale de la pantalla completa.
   $effect(() => { const s = completa.sid; if (s?.startsWith('cam:') && !voz.participantes.some((x) => `cam:${x.id}` === s && x.camara)) void salirPantallaCompleta(); });
   let ocultarGente = $state(false); // mientras se mira una transmisión, las tarjetas de la gente se pueden esconder
-  // transmisiones que se miran + el video de YouTube juntos + la vista grande de Música
-  const enEscena = $derived(voz.viendo.length + (youtube.actual ? 1 : 0) + (musica.grande ? 1 : 0));
+  // transmisiones que se miran + la vista previa grande de la propia + el video de YouTube juntos + la vista grande de Música
+  const previaGrande = $derived(voz.transmitiendo && voz.previa === 'grande');
+  const enEscena = $derived(voz.viendo.length + (previaGrande ? 1 : 0) + (youtube.actual ? 1 : 0) + (musica.grande ? 1 : 0));
+  // Solo la música en grande: las tarjetas de la gente no suman nada ahí (se ven en la lista de salas), así que no van.
+  const soloMusica = $derived(musica.grande && enEscena === 1);
   // En el celular el chat de la sala se abre a pantalla completa desde el dock (navMovil.chatSala).
   const verChat = $derived(pantalla.movil ? navMovil.chatSala : chatAbierto);
   // Celular, como Discord: tocar una cámara la pone grande arriba (foco) y el resto queda en una tira; tocarla de nuevo
@@ -170,7 +149,7 @@
       <Volume2 size={18} strokeWidth={1.75} color="var(--icono)" />
       <h2>{sala}</h2>
       <span class="en-voz num">{voz.participantes.length} en voz</span>
-      {#if enEscena}<button class="plano" onclick={() => (ocultarGente = !ocultarGente)} aria-label={ocultarGente ? 'Mostrar participantes' : 'Ocultar participantes'} title={ocultarGente ? 'Mostrar participantes' : 'Ocultar participantes'}>{#if ocultarGente}<Eye size={16} strokeWidth={1.75} /><span class="rotulo">Mostrar participantes</span>{:else}<EyeOff size={16} strokeWidth={1.75} /><span class="rotulo">Ocultar participantes</span>{/if}</button>{/if}
+      {#if enEscena && !soloMusica}<button class="plano" onclick={() => (ocultarGente = !ocultarGente)} aria-label={ocultarGente ? 'Mostrar participantes' : 'Ocultar participantes'} title={ocultarGente ? 'Mostrar participantes' : 'Ocultar participantes'}>{#if ocultarGente}<Eye size={16} strokeWidth={1.75} /><span class="rotulo">Mostrar participantes</span>{:else}<EyeOff size={16} strokeWidth={1.75} /><span class="rotulo">Ocultar participantes</span>{/if}</button>{/if}
       <!-- popovertarget: abre y cierra con el mismo botón (con onclick, el clic la cerraba y la volvía a abrir) -->
       <button class="plano" popovertarget="capa-participantes" aria-label={`Participantes · ${miembros.length}`} title="Participantes"><Users size={16} strokeWidth={1.75} /><span class="rotulo">Participantes ·</span> {miembros.length}</button>
       {#if !chatAbierto && !pantalla.movil}<button class="icono" onclick={() => plegarChat(true)} aria-label="Abrir chat de la sala" title="Chat de la sala"><MessageSquare size={16} strokeWidth={1.75} /></button>{/if}
@@ -182,11 +161,11 @@
 
     {#if enfocado}{@const f = enfocado}{@const mf = miembro(f.id)}
       <div class="foco" class:completa={completa.sid === `cam:${f.id}`}>
-        <button class="plano cam" data-giro={f.giro || undefined} aria-label="Volver a la grilla"
+        <button class="plano cam" data-giro={f.giro || undefined} style={verCam(f)} aria-label="Volver a la grilla"
           onclick={() => (completa.sid !== null ? salirPantallaCompleta() : (foco = null))}>
           <Video pista={pistaCamara(f.id)!} clase="video-cam" etiqueta={`Cámara de ${mf?.name || f.nombre}`} /></button>
         <span class="etiqueta-nombre"><span class="mic"><EstadoVoz silenciado={f.silenciado} ensordecido={f.ensordecido} tam={16} /></span>
-          <span class="nombre">{mf?.name || f.nombre}{f.local ? ' (vos)' : ''}</span></span>
+          <span class="nombre"><Apodo nombre={mf?.name || f.nombre} fuente={mf?.fuente} />{f.local ? ' (vos)' : ''}</span></span>
         <div class="acciones-foco">
           {#if f.local && esCelular}<button class="icono" onclick={voltearCamara} aria-label={voz.camTrasera ? 'Usar la cámara frontal' : 'Usar la cámara trasera'} title="Dar vuelta la cámara"><SwitchCamera size={18} strokeWidth={1.75} /></button>{/if}
           <button class="icono" onclick={() => (completa.sid !== null ? salirPantallaCompleta() : entrarPantallaCompleta(`cam:${f.id}`))} aria-label="Pantalla completa" title="Pantalla completa"><Maximize size={18} strokeWidth={1.75} /></button>
@@ -198,18 +177,19 @@
       <!-- Todas las que se miran entran en el espacio que hay, sin scroll: 1 = entera, 2 = mitad y mitad, 3-4 = de a dos. -->
       <div class="escenarios" class:completa={completa.sid === 'todas'} class:girada={completa.sid === 'todas' && completa.girada} data-n={Math.min(enEscena, 5)}>
         {#each voz.viendo as sid (sid)}<Pantalla {sid} />{/each}
+        {#if previaGrande}<PreviaPropia grande />{/if}
         {#if youtube.actual}<EscenarioYoutube />{/if}
         {#if musica.grande}<EscenarioMusica />{/if}
       </div>
     {/if}
-    <ul class="franja" class:oculta={ocultarGente && enEscena > 0} class:tira={!!enfocado || musica.grande} class:ajustada
+    <ul class="franja" class:oculta={(ocultarGente && enEscena > 0) || soloMusica} class:tira={!!enfocado || musica.grande} class:ajustada
       bind:clientWidth={anchoF} bind:clientHeight={altoF} style:--cols={grilla.cols} style:--ancho="{grilla.ancho}px">
       {#each voz.participantes as p, i (p.id)}
         {@const m = miembro(p.id)}
         <li style:--i={Math.min(i, 5)} class:enfocado={enfocado?.id === p.id} class:hablando={p.hablando} class:transmite={p.transmite} style="background:{fondo(m?.color, p.nombre)};--habla:{m?.color || 'var(--acento)'}" oncontextmenu={(e) => abrirMenu(e, p)} use:mantener={(x, y) => { mantuvo = Date.now(); abrirMenu({ clientX: x, clientY: y, preventDefault() {} } as MouseEvent, p); }}>
           {#if p.transmite}<span class="chips-vivo"><span class="vivo"><span class="punto-vivo"></span>EN VIVO</span>{@render espectadores(p.espectadores)}</span>{/if}
           {#if p.camara && pistaCamara(p.id)}<!-- Clic (o tocar) agranda la cámara a pantalla completa; de nuevo, vuelve. -->
-            <button class="plano cam" data-giro={p.giro || undefined} class:completa={completa.sid === `cam:${p.id}`} aria-label={`Agrandar la cámara de ${m?.name || p.nombre}`}
+            <button class="plano cam" data-giro={p.giro || undefined} style={verCam(p)} class:completa={completa.sid === `cam:${p.id}`} aria-label={`Agrandar la cámara de ${m?.name || p.nombre}`}
               onclick={() => tocarCam(p.id)}>
               <Video pista={pistaCamara(p.id)!} clase="video-cam" etiqueta={`Cámara de ${m?.name || p.nombre}`} /></button>
             {#if p.local && esCelular}<button class="icono voltear" onclick={voltearCamara} aria-label={voz.camTrasera ? 'Usar la cámara frontal' : 'Usar la cámara trasera'} title="Dar vuelta la cámara"><SwitchCamera size={16} strokeWidth={1.75} /></button>{/if}
@@ -218,30 +198,20 @@
             <button class="primario ver" aria-pressed={viendo} onclick={() => ver(sid, !viendo)}>{viendo ? 'Dejar de ver' : 'Ver'}</button>{/if}
           <span class="etiqueta-nombre">
             <span class="mic"><EstadoVoz silenciado={p.silenciado} ensordecido={p.ensordecido} tam={16} /></span>
-            <span class="nombre">{m?.name || p.nombre}{p.local ? ' (vos)' : ''}</span><Insignia usuario={m} />
+            <span class="nombre"><Apodo nombre={m?.name || p.nombre} fuente={m?.fuente} />{p.local ? ' (vos)' : ''}</span><Insignia usuario={m} />
           </span>
         </li>
       {/each}
     </ul>
-    {#if voz.transmitiendo}<div class="propia">
-      {#if voz.vistaPrevia}
-        <div class="previa-caja" bind:this={previaEl}>
-          {#if propia}<Video pista={propia} clase="previa" etiqueta="Vista previa de tu transmisión" />{/if}
-          {#if voz.camEnPantalla && voz.camara && sesion.usuario}{@const c = voz.camEnPantalla}
-            <div class="cam-mover" role="slider" tabindex="0" aria-label="Mover la cámara sobre tu pantalla" aria-valuenow={Math.round(c.x * 100)}
-              style:left="{c.x * 100}%" style:top="{c.y * 100}%" style:width="{c.w * 100}%" onpointerdown={(e) => acomodar(e, 'mover')} onkeydown={acomodarConTeclas}>
-              {#if pistaCamara(sesion.usuario.id)}<Video pista={pistaCamara(sesion.usuario.id)!} clase="video-cam" etiqueta="Tu cámara" />{/if}
-              <span class="tamano" aria-hidden="true" onpointerdown={(e) => acomodar(e, 'tamano')}></span>
-            </div>
-          {/if}
-        </div>
-        <button class="plano" onclick={() => vistaPrevia(false)}>Ocultar vista previa</button>
-      {:else}<button class="plano" onclick={() => vistaPrevia(true)}>Mostrar vista previa</button>{/if}
-    </div>{/if}
+    {#if voz.transmitiendo && voz.previa === 'chica'}<PreviaPropia grande={false} />
+    {:else if voz.transmitiendo && voz.previa === 'oculta'}
+      <p class="transmitiendo"><span class="punto"></span>Estás transmitiendo tu pantalla
+        <button class="plano" onclick={() => vistaPrevia('grande')}><Eye size={15} strokeWidth={1.75} />Mostrar vista previa</button></p>
+    {/if}
 
     {#if conVentanita && miId}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="ventanita" class:grande={ventanita.grande} style:left="{ventanita.x}px" style:bottom="{ventanita.y + 70}px" onpointerdown={moverVentanita}
+      <div class="ventanita" class:grande={ventanita.grande} style={verCam({ tono: voz.tonoCam, local: true })} style:left="{ventanita.x}px" style:bottom="{ventanita.y + 70}px" onpointerdown={moverVentanita}
         title="Arrastrá para moverla · tocá para agrandarla">
         <Video pista={pistaCamara(miId)!} clase="video-cam" etiqueta="Tu cámara" />
       </div>
@@ -267,14 +237,11 @@
 <MenuPersona bind:this={menuPersona} {grupo} {salasVoz} alError={(m) => (error = m)} />
 
 <style>
-  .previa-caja { position: relative; display: inline-block; max-width: 100%; }
-  .cam-mover { position: absolute; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; outline: 2px solid var(--acento); cursor: grab; touch-action: none; background: #000; }
-  .cam-mover :global(.video-cam) { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-  .tamano { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; background: var(--acento); cursor: nwse-resize; border-top-left-radius: 4px; }
   .cam { position: absolute; inset: 0; padding: 0; border-radius: inherit; overflow: hidden; background: #000; }
   /* Con la cámara de fondo, el nombre, el EN VIVO y "Ver" van encima (son ítems de la grilla: z-index anda sin position). */
   .franja li > .etiqueta-nombre, .franja li > .chips-vivo, .franja li > .ver { z-index: 1; }
   .cam :global(.video-cam) { width: 100%; height: 100%; object-fit: cover; }
+  .cam :global(.video-cam), .ventanita :global(.video-cam) { filter: var(--filtro, none); scale: var(--espejo, 1) 1; }
   /* Cámara girada (girarCamara): de costado, el video ocupa el alto de la tarjeta como ancho y viceversa (unidades cq). */
   .cam[data-giro] { container-type: size; }
   .cam[data-giro] :global(.video-cam) { position: absolute; left: 50%; top: 50%; translate: -50% -50%; rotate: calc(var(--g) * 1deg); }
@@ -369,8 +336,11 @@
   .pie-musica { margin-top: auto; position: sticky; bottom: 0; }
   .pie-musica:empty { display: none; }
   .pie-musica :global(.titulo) { flex: 1; max-width: none; }
-  .propia { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-  .propia :global(.previa) { width: 240px; max-width: 100%; aspect-ratio: 16 / 9; background: var(--hondo); border-radius: var(--radio); }
+  /* Vista previa oculta: una pastilla para volver a mostrarla (la transmisión sigue). */
+  .transmitiendo { align-self: center; display: inline-flex; align-items: center; gap: 10px; margin: 0; padding: 4px 4px 4px 14px; font-size: 13px;
+    background: var(--superficie); border: 1px solid var(--borde-fuerte); border-radius: var(--radio-pildora); }
+  .transmitiendo .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--peligro); }
+  .transmitiendo button { color: var(--acento-texto); }
   .chatSala { position: relative; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--borde); background: var(--fondo); }
   .chatSala :global(.chat) { flex: 1; }
   .chatSala :global(.titulo) { padding-right: 52px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--tenue); }

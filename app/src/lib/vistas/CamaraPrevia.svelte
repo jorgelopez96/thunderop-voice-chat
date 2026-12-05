@@ -7,7 +7,7 @@
   import { voz, pistaPreviaCam, compartirCamara, cancelarPreviaCamara, cambiarFondo, dispositivos, elegirCamara, voltearCamara, type Dispositivo } from '../voz.svelte';
   import { esCelular } from '../plataforma.svelte';
   import { SwitchCamera } from '@lucide/svelte';
-  import { leerPrefs } from '../prefs';
+  import { leerPrefs, FILTRO_TONO } from '../prefs';
   import Video from './Video.svelte';
 
   // Vista previa de la cámara: se ve solo acá (en espejo, como en un espejo; a los demás les llega derecha) hasta tocar
@@ -42,8 +42,8 @@
     <h3 id="titulo-previa-cam">Vista previa de la cámara</h3>
     <button class="icono cerrar" onclick={() => d?.close()} aria-label="Cerrar" title="Cerrar">✕</button>
   </div>
-  <div class="marco">
-    {#if pista}<Video pista={pista} clase={voz.camTrasera ? 'previa-cam' : 'previa-cam espejo'} etiqueta="Vista previa de tu cámara" />{/if}
+  <div class="marco" style:--filtro={FILTRO_TONO[voz.tonoCam]}>
+    {#if pista}<Video pista={pista} clase={voz.espejoCam && !voz.camTrasera ? 'previa-cam espejo' : 'previa-cam'} etiqueta="Vista previa de tu cámara" />{/if}
     {#if !pista}<span class="estado">Abriendo la cámara…</span>
     {:else if !voz.fondoListo}<span class="estado">Preparando el fondo…</span>{/if}
     <span class="solo">Solo vos ves esto</span>
@@ -81,8 +81,8 @@
   .cabecera h3 { margin: 0; }
   .cerrar { width: 32px; height: 32px; font-size: 14px; }
   .marco { position: relative; aspect-ratio: 16 / 9; border-radius: var(--radio-tarjeta); overflow: hidden; background: #000; }
-  .marco :global(video.previa-cam) { width: 100%; height: 100%; object-fit: cover; display: block; }
-  /* La frontal en espejo, como uno se ve en un espejo; la trasera muestra lo que tiene adelante, derecha. */
+  .marco :global(video.previa-cam) { width: 100%; height: 100%; object-fit: cover; display: block; filter: var(--filtro, none); }
+  /* La frontal en espejo (si así se quiere ver, Configuración → Cámara); la trasera muestra lo que tiene adelante, derecha. */
   .marco :global(video.previa-cam.espejo) { transform: scaleX(-1); }
   .voltear { position: absolute; left: 10px; bottom: 10px; width: 40px; height: 40px; padding: 0; border-radius: 999px; display: grid; place-items: center;
     color: #fff; background: rgb(0 0 0 / 0.6); backdrop-filter: blur(4px); }

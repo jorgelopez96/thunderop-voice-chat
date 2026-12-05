@@ -120,7 +120,7 @@ test('Pantalla + cámara: Beto ve la cámara de Ana abajo a la derecha, y la pue
   expect(await encima(b).evaluate((e) => [e.style.left, e.style.top, e.style.width])).toEqual(['73%', '71%', '25%']);
   await encima(b).getByRole('button', { name: 'Esconder la cámara' }).click();
   await expect(encima(b)).toHaveCount(0);
-  await expect(a.locator('.propia .cam-mover')).toBeVisible();
+  await expect(a.locator('.cam-mover')).toBeVisible();
 });
 
 test('la cámara sobre la pantalla no se re-engancha con cada cambio de la sala (titilaba)', async ({ browser }) => {
@@ -137,7 +137,7 @@ test('la cámara sobre la pantalla no se re-engancha con cada cambio de la sala 
 test('Ana acomoda la ventanita en su vista previa y a Beto se le mueve', async ({ browser }) => {
   const { a, b } = await streamer(browser);
   await expect(encima(b).locator('video')).toBeVisible({ timeout: 15_000 });
-  const caja = (await a.locator('.propia .cam-mover').boundingBox())!;
+  const caja = (await a.locator('.cam-mover').boundingBox())!;
   await a.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2);
   await a.mouse.down();
   await a.mouse.move(caja.x - 200, caja.y - 150, { steps: 8 });
@@ -195,7 +195,7 @@ test('cámara ocupada por otro programa: lo dice claro', async ({ browser }) => 
 test('la ventanita también se acomoda con el teclado', async ({ browser }) => {
   const { a, b } = await streamer(browser);
   await expect(encima(b).locator('video')).toBeVisible({ timeout: 15_000 });
-  await a.locator('.propia .cam-mover').focus();
+  await a.locator('.cam-mover').focus();
   for (let i = 0; i < 5; i++) await a.keyboard.press('ArrowLeft');
   await a.keyboard.press('+');
   await expect.poll(async () => parseFloat(await encima(b).evaluate((e) => e.style.left)), { timeout: 10_000 }).toBeLessThan(70);

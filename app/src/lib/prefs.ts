@@ -13,14 +13,26 @@ export type CalidadCam = 'media' | 'baja';
 /** Fondo de la cámara propia: sin efecto, difuminado suave o fuerte (fondo.ts). */
 export type FondoCam = 'no' | 'suave' | 'fuerte';
 const FONDOS: FondoCam[] = ['no', 'suave', 'fuerte'];
-export type PrefsVoz = { entrada?: string; salida?: string; camara?: string; conCamara: boolean; supresion: boolean; supresionFuerte: boolean; volumenes: Record<string, number>; calidadCam: Record<string, CalidadCam>; calidad: Calidad; vistaPrevia: boolean; volBotonera: number; volMusica: number; gananciaDb: number; sonidoMensajes: boolean; notificaciones: boolean;
-  avisoMensajes: boolean; avisoMenciones: boolean; hora24: boolean; fondoCam: FondoCam };
+/** Vista previa de la transmisión propia: grande (una transmisión más en la sala), chica (abajo) u oculta. */
+export type ModoPrevia = 'grande' | 'chica' | 'oculta';
+/** Tono de la cámara propia: viaja como atributo y cada uno lo aplica al mostrarla (un filtro de CSS, no toca el video). */
+export type TonoCam = 'natural' | 'calido' | 'frio' | 'byn';
+export const FILTRO_TONO: Record<TonoCam, string> = {
+  natural: 'none', calido: 'sepia(.25) saturate(1.25) hue-rotate(-8deg)', frio: 'saturate(.9) hue-rotate(12deg) brightness(1.04)', byn: 'grayscale(1) contrast(1.08)',
+};
+/** Dónde arranca la cámara sobre la pantalla en "Pantalla + cámara": a (arriba) / b (abajo) + i (izquierda) / d (derecha). */
+export type EsquinaCam = 'ai' | 'ad' | 'bi' | 'bd';
+export type TamanoCam = 'chica' | 'mediana' | 'grande';
+export type PrefsVoz = { entrada?: string; salida?: string; camara?: string; conCamara: boolean; supresion: boolean; supresionFuerte: boolean; volumenes: Record<string, number>; calidadCam: Record<string, CalidadCam>; calidad: Calidad; previa: ModoPrevia; volBotonera: number; volMusica: number; gananciaDb: number; sonidoMensajes: boolean; notificaciones: boolean;
+  avisoMensajes: boolean; avisoMenciones: boolean; hora24: boolean; fondoCam: FondoCam; espejoCam: boolean; tonoCam: TonoCam; camEsquina: EsquinaCam;
+  camTamano: TamanoCam; camAlEntrar: boolean; avisoCorte: boolean };
 
 const CLAVE = 'dm.voz';
 // Versión del formato: lo guardado antes de la 2 tenía la supresión apagada por defecto; se reenciende una vez.
 // Antes de la 3, los volúmenes eran la ganancia directa; ahora la ganancia es el doble (ver voz.svelte.ts): se dividen a la mitad.
 const VERSION = 3;
-const DEFAULTS: PrefsVoz = { conCamara: false, supresion: true, supresionFuerte: false, volumenes: {}, calidadCam: {}, calidad: '1080p60', vistaPrevia: true, volBotonera: 0.8, volMusica: 50, gananciaDb: 0, sonidoMensajes: true, notificaciones: true, avisoMensajes: true, avisoMenciones: true, hora24: true, fondoCam: 'no' };
+const DEFAULTS: PrefsVoz = { conCamara: false, supresion: true, supresionFuerte: false, volumenes: {}, calidadCam: {}, calidad: '1080p60', previa: 'grande', volBotonera: 0.8, volMusica: 50, gananciaDb: 0, sonidoMensajes: true, notificaciones: true, avisoMensajes: true, avisoMenciones: true, hora24: true, fondoCam: 'no',
+  espejoCam: true, tonoCam: 'natural', camEsquina: 'bd', camTamano: 'mediana', camAlEntrar: false, avisoCorte: true };
 
 export function leerPrefs(): PrefsVoz {
   try {
@@ -32,11 +44,17 @@ export function leerPrefs(): PrefsVoz {
     const calidadCam = Object.fromEntries(Object.entries(p.calidadCam ?? {}).filter(([, v]) => v === 'media' || v === 'baja')) as Record<string, CalidadCam>;
     const calidad = (Object.keys(CALIDADES) as Calidad[]).find((c) => c === p.calidad) ?? DEFAULTS.calidad;
     const rango = (v: unknown, max: number, def: number) => (typeof v === 'number' && v >= 0 && v <= max ? v : def); // NaN falla la comparación
-    return { entrada: texto(p.entrada), salida: texto(p.salida), camara: texto(p.camara), conCamara: p.conCamara === true, supresion: p.v >= 2 ? p.supresion === true : true, supresionFuerte: p.supresionFuerte === true, volumenes, calidadCam, calidad, vistaPrevia: p.vistaPrevia !== false,
+    return { entrada: texto(p.entrada), salida: texto(p.salida), camara: texto(p.camara), conCamara: p.conCamara === true, supresion: p.v >= 2 ? p.supresion === true : true, supresionFuerte: p.supresionFuerte === true, volumenes, calidadCam, calidad,
+      // Antes era sí/no (`vistaPrevia`): el que la había ocultado la sigue teniendo oculta.
+      previa: (['grande', 'chica', 'oculta'] as const).find((m) => m === p.previa) ?? (p.vistaPrevia === false ? 'oculta' : DEFAULTS.previa),
       volBotonera: rango(p.volBotonera, 1, DEFAULTS.volBotonera), volMusica: rango(p.volMusica, 100, DEFAULTS.volMusica),
       sonidoMensajes: p.sonidoMensajes !== false, notificaciones: p.notificaciones !== false,
       avisoMensajes: p.avisoMensajes !== false, avisoMenciones: p.avisoMenciones !== false, hora24: p.hora24 !== false,
       fondoCam: FONDOS.find((f) => f === p.fondoCam) ?? DEFAULTS.fondoCam,
+      espejoCam: p.espejoCam !== false, camAlEntrar: p.camAlEntrar === true, avisoCorte: p.avisoCorte !== false,
+      tonoCam: (Object.keys(FILTRO_TONO) as TonoCam[]).find((t) => t === p.tonoCam) ?? DEFAULTS.tonoCam,
+      camEsquina: (['ai', 'ad', 'bi', 'bd'] as const).find((e) => e === p.camEsquina) ?? DEFAULTS.camEsquina,
+      camTamano: (['chica', 'mediana', 'grande'] as const).find((t) => t === p.camTamano) ?? DEFAULTS.camTamano,
       gananciaDb: typeof p.gananciaDb === 'number' && p.gananciaDb >= -20 && p.gananciaDb <= 20 ? p.gananciaDb : DEFAULTS.gananciaDb };
   } catch { return { ...DEFAULTS, volumenes: {}, calidadCam: {} }; }
 }
