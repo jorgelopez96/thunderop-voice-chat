@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { idDeLista, mezclar, mover } from './lista';
+import { idDeLista, mezclar, mover, esSpotify, esYoutube } from './lista';
 
 describe('idDeLista', () => {
   it('saca la lista de YouTube y YouTube Music', () => {
@@ -29,4 +29,16 @@ it('mover lleva el elemento a la posición pedida, para arriba o para abajo, sin
   expect(mover(xs, 0, 4)).toEqual(xs);
   expect(mover(xs, -1, 0)).toEqual(xs);
   expect(xs).toEqual(['a', 'b', 'c', 'd']);
+});
+
+describe('links de música', () => {
+  it('reconoce Spotify y YouTube', () => {
+    expect(esSpotify('https://open.spotify.com/intl-es/playlist/37i9dQZF1DXcBWIGoYBM5M?si=x')).toBe(true);
+    expect(esSpotify('spotify:track:4uLU6hMCjMI75M1A2tKUQC')).toBe(true);
+    expect(esSpotify('https://open.spotify.com/artist/4uLU6hMCjMI75M1A2tKUQC')).toBe(false);
+    expect(esSpotify('lamento boliviano')).toBe(false);
+    expect(esYoutube('https://music.youtube.com/watch?v=BRuHGchMrD8')).toBe(true);
+    expect(esYoutube('youtu.be/dQw4w9WgXcQ')).toBe(true);
+    expect(esYoutube('soda stereo')).toBe(false);
+  });
 });

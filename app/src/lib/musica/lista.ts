@@ -76,3 +76,10 @@ export function mover<T>(xs: T[], de: number, a: number): T[] {
   ys.splice(a, 0, ...ys.splice(de, 1));
   return ys;
 }
+
+/** Link (o URI) de un tema, álbum o lista de Spotify. El servidor lo vuelve a validar. */
+export const esSpotify = (link: string) =>
+  /^(https?:\/\/open\.spotify\.com\/(intl-[a-z-]+\/)?(track|album|playlist)\/|spotify:(track|album|playlist):)[A-Za-z0-9]{22}/i.test(link.trim());
+
+/** Link de YouTube o YouTube Music (video o lista). */
+export const esYoutube = (link: string) => /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtu\.be)\//i.test(link.trim());

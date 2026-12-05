@@ -18,6 +18,8 @@
   import { voz, volumen, silenciar, desconectar, moverA, bloquearVoz, ver, pistaPantallaPropia, pistaCamara, vistaPrevia, moverCamEnPantalla, voltearCamara } from '../voz.svelte';
   import Pantalla from './Pantalla.svelte';
   import EscenarioYoutube from './EscenarioYoutube.svelte';
+  import EscenarioMusica from './EscenarioMusica.svelte';
+  import { musica } from '../musica/musica.svelte';
   import { youtube } from '../youtube/youtube.svelte';
   import { completa, entrarPantallaCompleta, salirPantallaCompleta } from '../pantallaCompleta.svelte';
   import Video from './Video.svelte';
@@ -92,7 +94,8 @@
   // Si la cámara agrandada se apaga (o esa persona se va), se sale de la pantalla completa.
   $effect(() => { const s = completa.sid; if (s?.startsWith('cam:') && !voz.participantes.some((x) => `cam:${x.id}` === s && x.camara)) void salirPantallaCompleta(); });
   let ocultarGente = $state(false); // mientras se mira una transmisión, las tarjetas de la gente se pueden esconder
-  const enEscena = $derived(voz.viendo.length + (youtube.actual ? 1 : 0)); // transmisiones que se miran + el video de YouTube juntos
+  // transmisiones que se miran + el video de YouTube juntos + la vista grande de Música
+  const enEscena = $derived(voz.viendo.length + (youtube.actual ? 1 : 0) + (musica.grande ? 1 : 0));
   // En el celular el chat de la sala se abre a pantalla completa desde el dock (navMovil.chatSala).
   const verChat = $derived(pantalla.movil ? navMovil.chatSala : chatAbierto);
   // Celular, como Discord: tocar una cámara la pone grande arriba (foco) y el resto queda en una tira; tocarla de nuevo
@@ -182,9 +185,10 @@
       <div class="escenarios" class:completa={completa.sid === 'todas'} class:girada={completa.sid === 'todas' && completa.girada} data-n={Math.min(enEscena, 5)}>
         {#each voz.viendo as sid (sid)}<Pantalla {sid} />{/each}
         {#if youtube.actual}<EscenarioYoutube />{/if}
+        {#if musica.grande}<EscenarioMusica />{/if}
       </div>
     {/if}
-    <ul class="franja" class:oculta={ocultarGente && enEscena > 0} class:tira={!!enfocado}>
+    <ul class="franja" class:oculta={ocultarGente && enEscena > 0} class:tira={!!enfocado || musica.grande}>
       {#each voz.participantes as p, i (p.id)}
         {@const m = miembro(p.id)}
         <li style:--i={Math.min(i, 5)} class:enfocado={enfocado?.id === p.id} class:hablando={p.hablando} class:transmite={p.transmite} style="background:{fondo(m?.color, p.nombre)};--habla:{m?.color || 'var(--acento)'}" oncontextmenu={(e) => abrirMenu(e, p)} use:mantener={(x, y) => { mantuvo = Date.now(); abrirMenu({ clientX: x, clientY: y, preventDefault() {} } as MouseEvent, p); }}>

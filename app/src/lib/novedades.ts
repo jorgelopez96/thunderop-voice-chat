@@ -4,12 +4,12 @@ export type Novedad = { version: string; fecha: string; cambios: { tipo: 'nuevo'
 
 export const NOVEDADES: Novedad[] = [
   {
-    version: '0.14.1', fecha: '2026-11-26', cambios: [
-      { tipo: 'nuevo', texto: 'Las salas de voz con gente muestran hace cuánto hay gente, con el tiempo corriendo.' },
-      { tipo: 'nuevo', texto: 'Nuevo menú de tu foto: estado personalizado ("Jugando Fortnite"), No molestar por un rato, novedades e invitar gente a Thunderop.' },
-      { tipo: 'nuevo', texto: 'Perfil renovado: portada, color del nombre, juegos favoritos, redes y cumpleaños (sin la edad). Al lado ves cómo te ven los demás, y ellos lo ven en "Ver perfil".' },
-      { tipo: 'arreglo', texto: 'Si abrís un chat por otro lado, sus notificaciones de la campanita se dan por leídas.' },
-      { tipo: 'arreglo', texto: 'En la versión web (también en Android) ya se puede prender la cámara: el navegador te pide permiso.' },
+    version: '0.15.0', fecha: '2026-12-04', cambios: [
+      { tipo: 'nuevo', texto: 'Música en grande: tocá el botón Música y ves la tapa del disco, los controles y la cola al lado. Con "Achicar" vuelve a la barrita de siempre.' },
+      { tipo: 'nuevo', texto: 'Buscador de canciones: escribí un tema o un artista y aparecen solo canciones de YT Music, para agregarlas a la cola o ponerlas ahora.' },
+      { tipo: 'nuevo', texto: 'Links de Spotify: pegá un tema, un álbum o una playlist y suena por YT Music (hasta 100 temas). Los que no encuentra te los avisa.' },
+      { tipo: 'nuevo', texto: 'La cola muestra cuánto dura cada tema, en cuánto suena, cuánto queda en total y a qué hora termina.' },
+      { tipo: 'nuevo', texto: 'Ojito para ver la contraseña mientras la escribís.' },
     ],
   },
 ];

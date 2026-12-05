@@ -1,20 +1,38 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServer, type Server } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { startPocketBase, type Harness } from './harness';
 
 // Stub de oEmbed: `modo` decide si responde con título o con 500.
+// En el mismo servidor, YT Music (/yt/search, /yt/next) y el embed de Spotify con respuestas reales recortadas (fixtures/musica);
+// YT Music arranca caído (`ytModo`) para que los tests de siempre sigan por oEmbed.
 let modo: 'ok' | 'falla' = 'ok';
+let ytModo: 'ok' | 'falla' = 'falla';
+const fixture = (f: string) => readFileSync(join(__dirname, 'fixtures', 'musica', f), 'utf8');
 let oembed: Server;
 let h: Harness;
 beforeAll(async () => {
   oembed = createServer((req, res) => {
+    const ruta = new URL(req.url!, 'http://x').pathname;
+    if (ruta.startsWith('/yt/')) {
+      if (ytModo === 'falla') { res.writeHead(500).end(); return; }
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(fixture(ruta === '/yt/search' ? 'ytm-buscar.json' : 'ytm-video.json'));
+      return;
+    }
+    if (ruta.startsWith('/embed/')) {
+      if (ruta === '/embed/playlist/37i9dQZF1DXcBWIGoYBM5M') res.writeHead(200, { 'Content-Type': 'text/html' }).end(fixture('spotify-lista.html'));
+      else res.writeHead(404).end();
+      return;
+    }
     if (modo === 'falla') { res.writeHead(500).end(); return; }
     const url = new URL(req.url!, 'http://x').searchParams.get('url') ?? '';
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ title: `Tema ${url.slice(-11)}` }));
   });
   await new Promise<void>((ok) => oembed.listen(0, '127.0.0.1', ok));
   const { port } = oembed.address() as { port: number };
-  h = await startPocketBase({ env: { YOUTUBE_OEMBED: `http://127.0.0.1:${port}/oembed` } });
+  h = await startPocketBase({ env: { YOUTUBE_OEMBED: `http://127.0.0.1:${port}/oembed`, YTMUSIC_API: `http://127.0.0.1:${port}/yt`,
+    SPOTIFY_EMBED: `http://127.0.0.1:${port}/embed` } });
 });
 afterAll(async () => {
   await h.stop();
@@ -256,5 +274,98 @@ describe('música', () => {
     const r = await musica(b, voz, { accion: 'vaciar' });
     expect(r.reproduccion.actual).toBe('');
     expect((await canciones(b, voz)).map((c) => c.estado)).toEqual(['hecha']);
+  });
+
+  describe('YT Music y Spotify', () => {
+    const conYt = async (f: () => Promise<void>) => { ytModo = 'ok'; try { await f(); } finally { ytModo = 'falla'; } };
+
+    it('buscar devuelve canciones con artista, álbum, duración y tapa grande', () => conYt(async () => {
+      const { b } = await setup();
+      const r = await b.send('/api/musica/buscar', { query: { q: 'lamento boliviano' } });
+      expect(r.canciones[0]).toMatchObject({ videoId: 'BRuHGchMrD8', titulo: 'Lamento Boliviano', artista: 'Los Enanitos Verdes', album: 'Big Bang', duracionS: 223 });
+      expect(r.canciones[0].tapa).toMatch(/^https:\/\/yt3\.googleusercontent\.com\/.*=w544-h544-l90-rj$/);
+      expect((await b.send('/api/musica/buscar', { query: { q: ' ' } })).canciones).toEqual([]);
+    }));
+
+    it('buscar con YT Music caído da 502', async () => {
+      const { b } = await setup();
+      await expect(b.send('/api/musica/buscar', { query: { q: 'x' } })).rejects.toMatchObject({ status: 502 });
+    });
+
+    it('buscar sin sesión da 401', async () => {
+      await expect(fetch(`${h.url}/api/musica/buscar?q=x`).then((r) => r.status)).resolves.toBe(401);
+    });
+
+    it('un link de Spotify trae la lista con nombre, artista y duración de cada tema', async () => {
+      const { b } = await setup();
+      const r = await b.send('/api/musica/spotify', { method: 'POST', body: { url: 'https://open.spotify.com/intl-es/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc' } });
+      expect(r).toMatchObject({ tipo: 'playlist', nombre: 'Today’s Top Hits', autor: 'Spotify' });
+      expect(r.tapa).toMatch(/^https:\/\/[a-z0-9.-]+\.scdn\.co\//);
+      expect(r.temas[0]).toEqual({ titulo: 'DtMF', artista: 'Bad Bunny', duracionS: 237 });
+      expect(r.temas).toHaveLength(3);
+    });
+
+    it('links que no son de Spotify o que no existen dan 400', async () => {
+      const { b } = await setup();
+      for (const url of ['https://open.spotify.com.evil.com/playlist/37i9dQZF1DXcBWIGoYBM5M', 'https://youtu.be/dQw4w9WgXcQ', 'https://open.spotify.com/artist/37i9dQZF1DXcBWIGoYBM5M']) {
+        await expect(b.send('/api/musica/spotify', { method: 'POST', body: { url } })).rejects.toMatchObject({ status: 400 });
+      }
+      await expect(b.send('/api/musica/spotify', { method: 'POST', body: { url: 'spotify:album:0000000000000000000000' } })).rejects.toMatchObject({ status: 400 });
+    });
+
+    it('emparejar elige el tema del mismo artista y duración, y null si no cierra', () => conYt(async () => {
+      const { b } = await setup();
+      const r = await b.send('/api/musica/emparejar', { method: 'POST', body: { temas: [
+        { titulo: 'Lamento Boliviano', artista: 'Enanitos Verdes', duracionS: 222 },
+        { titulo: 'Lamento Boliviano', artista: 'Enanitos Verdes', duracionS: 300 },
+        { titulo: 'Lamento Boliviano', artista: 'Otro Artista', duracionS: 223 },
+        { titulo: 'Lamento Boliviano', artista: 'Enanitos', duracionS: 223 }, // parte del nombre no alcanza (tributos, covers)
+        { titulo: 'Lamento Boliviano - Remaster', artista: 'Enanitos Verdes, Otro', duracionS: 235 }, // mismo título a ±15 s
+      ] } });
+      expect(r.canciones.map((c: any) => c?.videoId ?? null)).toEqual(['BRuHGchMrD8', null, null, null, 'BRuHGchMrD8']);
+      const v = await b.send('/api/musica/emparejar', { method: 'POST', body: { temas: [{ videoId: 'dQw4w9WgXcQ' }, { videoId: 'malo' }] } });
+      expect(v.canciones[0]).toMatchObject({ videoId: 'dQw4w9WgXcQ', titulo: 'Never Gonna Give You Up', duracionS: 214 });
+      expect(v.canciones[1]).toBeNull();
+      await expect(b.send('/api/musica/emparejar', { method: 'POST', body: { temas: Array(11).fill({ titulo: 'x' }) } })).rejects.toMatchObject({ status: 400 });
+    }));
+
+    it('agregar un link con YT Music guarda artista, duración y tapa', () => conYt(async () => {
+      const { b, voz } = await setup();
+      await musica(b, voz, { accion: 'agregar', url: yt('dQw4w9WgXcQ') });
+      const [c] = await canciones(b, voz);
+      expect(c).toMatchObject({ videoId: 'dQw4w9WgXcQ', titulo: 'Never Gonna Give You Up', artista: 'Rick Astley', duracionS: 214 });
+      expect(c.tapa).toMatch(/^https:\/\/i\.ytimg\.com\//);
+    }));
+
+    it('agregarLista guarda los datos y descarta tapas de otros hosts', async () => {
+      const { b, voz } = await setup();
+      await musica(b, voz, { accion: 'agregarLista', canciones: [
+        { videoId: 'aaaaaaaaaaa', titulo: 'Uno', artista: 'A', duracionS: 61.4, tapa: 'https://lh3.googleusercontent.com/x=w60-h60-l90-rj' },
+        { videoId: 'bbbbbbbbbbb', titulo: 'Dos', artista: 'B', duracionS: -5, tapa: 'https://evil.com/x.jpg' },
+      ] });
+      const [u, d] = await canciones(b, voz);
+      expect(u).toMatchObject({ artista: 'A', duracionS: 61, tapa: 'https://lh3.googleusercontent.com/x=w544-h544-l90-rj' });
+      expect(d).toMatchObject({ artista: 'B', duracionS: 0, tapa: '' });
+    });
+
+    it('poner ahora corta la que suena, toma su lugar y después sigue la cola', async () => {
+      const { b, voz } = await setup();
+      await musica(b, voz, { accion: 'agregarLista', canciones: [{ videoId: 'aaaaaaaaaaa', titulo: 'Uno' }, { videoId: 'bbbbbbbbbbb', titulo: 'Dos' }] });
+      const r = await musica(b, voz, { accion: 'ponerAhora', canciones: [{ videoId: 'ccccccccccc', titulo: 'Ya' }] });
+      const cs = await canciones(b, voz);
+      const ya = cs.find((c: any) => c.titulo === 'Ya');
+      expect(r.reproduccion.actual).toBe(ya.id);
+      expect(cs.map((c: any) => [c.titulo, c.estado])).toEqual([['Uno', 'hecha'], ['Dos', 'cola'], ['Ya', 'sonando']]);
+      expect(ya.orden).toBe(cs[0].orden);
+      await musica(b, voz, { accion: 'termino', cancionId: ya.id });
+      expect((await canciones(b, voz)).find((c: any) => c.titulo === 'Dos').estado).toBe('sonando');
+      await expect(musica(b, voz, { accion: 'ponerAhora', canciones: [{ videoId: 'ccccccccccc' }, { videoId: 'ddddddddddd' }] })).rejects.toMatchObject({ status: 400 });
+    });
+
+    it('poner ahora pide también el permiso de manejar la cola', async () => {
+      const { a, b, g, voz } = await setup();
+      await a.collection('groups').update(g.id, { roles: [{ id: 'todos', nombre: 'Todos', color: '', permisos: ['agregarMusica'] }] });
+      await expect(musica(b, voz, { accion: 'ponerAhora', canciones: [{ videoId: 'ccccccccccc' }] })).rejects.toMatchObject({ status: 403 });
+    });
   });
 });

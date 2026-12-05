@@ -8,11 +8,16 @@ import { crearReproductor, FIN, SONANDO, PAUSADO, type Reproductor } from './rep
 // Música sincronizada de la sala de voz: el estado vive en PocketBase (solo lo escribe la ruta del servidor)
 // y cada cliente lo reproduce con su propio reproductor, en la posición compartida.
 
-export type Cancion = { id: string; videoId: string; titulo: string; agregadoPor: string; estado: 'cola' | 'sonando' | 'hecha' | 'error' };
+export type Cancion = { id: string; videoId: string; titulo: string; artista?: string; duracionS?: number; tapa?: string; agregadoPor: string; estado: 'cola' | 'sonando' | 'hecha' | 'error' };
+/** Un tema para agregar: resultado del buscador, de Spotify ya buscado en YT Music o de una lista de YouTube. */
+export type Tema = { videoId: string; titulo: string; artista?: string; album?: string; duracionS?: number; tapa?: string };
+/** Lo que trae un link de Spotify, antes de buscarlo en YT Music. */
+export type Spotify = { tipo: 'track' | 'album' | 'playlist'; nombre: string; autor: string; tapa: string; temas: { titulo: string; artista: string; duracionS: number }[] };
 type Rep = { actual: string; inicioMs: number; pausaS: number | null };
 
-/** `cola`: la que suena, las que esperan y las que dieron error hace poco (marcadas), en orden. */
-export const musica = $state<{ cola: Cancion[]; actual: Cancion | null; pausado: boolean; error: string }>({ cola: [], actual: null, pausado: false, error: '' });
+/** `cola`: la que suena, las que esperan y las que dieron error hace poco (marcadas), en orden.
+ *  `grande`: la vista grande abierta en la sala (es de cada uno, no se comparte). */
+export const musica = $state<{ cola: Cancion[]; actual: Cancion | null; pausado: boolean; error: string; grande: boolean }>({ cola: [], actual: null, pausado: false, error: '', grande: false });
 
 const ERRORES_EMBED = [2, 5, 100, 101, 150];
 const TOLERANCIA_S = 2;
@@ -62,7 +67,7 @@ export function desconectar() {
   clearInterval(remedir);
   for (const s of subs) s.then((f) => f()).catch(() => {});
   subs = [];
-  Object.assign(musica, { cola: [], actual: null, pausado: false, error: '' });
+  Object.assign(musica, { cola: [], actual: null, pausado: false, error: '', grande: false });
   destruir();
 }
 
@@ -75,7 +80,34 @@ export function ubicarReproductor(el: HTMLElement | null) {
 }
 
 export const agregar = (url: string) => enviar('agregar', { url });
-export const agregarLista = (canciones: { videoId: string; titulo: string }[]) => enviar('agregarLista', { canciones });
+export const agregarLista = (canciones: Tema[]) => enviar('agregarLista', { canciones });
+/** Corta la que suena y pone `t` en su lugar (para todos). */
+export const ponerAhora = (t: Tema) => enviar('ponerAhora', { canciones: [t] });
+
+/** Canciones de YT Music (solo la sección Canciones). */
+export async function buscar(q: string): Promise<Tema[]> {
+  return (await pb.send('/api/musica/buscar', { query: { q }, requestKey: 'buscarMusica' })).canciones;
+}
+
+export const leerSpotify = (url: string): Promise<Spotify> => pb.send('/api/musica/spotify', { method: 'POST', body: { url }, requestKey: null });
+
+/** El tema de YT Music de cada uno (temas de Spotify) o sus datos (videos de una lista de YouTube); null si no se encontró.
+ *  Tandas de 10, 3 a la vez; `avance` recibe cuántos van. */
+export async function emparejar(temas: ({ titulo: string; artista: string; duracionS: number } | { videoId: string })[],
+  avance: (hechos: number) => void): Promise<(Tema | null)[]> {
+  const out: (Tema | null)[] = new Array(temas.length).fill(null);
+  const tandas = Array.from({ length: Math.ceil(temas.length / 10) }, (_, i) => i * 10);
+  let hechos = 0;
+  const trabajar = async () => {
+    for (let i = tandas.shift(); i !== undefined; i = tandas.shift()) {
+      const r = await pb.send('/api/musica/emparejar', { method: 'POST', body: { temas: temas.slice(i, i + 10) }, requestKey: null });
+      (r.canciones as (Tema | null)[]).forEach((c, j) => (out[i + j] = c));
+      avance((hechos += Math.min(10, temas.length - i)));
+    }
+  };
+  await Promise.all([trabajar(), trabajar(), trabajar()]);
+  return out;
+}
 export const pausar = () => enviar('pausar');
 export const reanudar = () => enviar('reanudar');
 export const saltar = () => (musica.actual ? enviar('saltar', { cancionId: musica.actual.id }) : Promise.resolve(false));

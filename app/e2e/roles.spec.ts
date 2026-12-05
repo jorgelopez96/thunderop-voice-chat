@@ -73,7 +73,12 @@ const entrarVoz = async (ps: Page[]) => {
   for (const p of ps) await p.getByRole('button', { name: 'Sala de voz General' }).click();
   for (const p of ps) await expect(p.locator('section.voz .franja li')).toHaveCount(ps.length, { timeout: 15_000 });
 };
-const panelMusica = (p: Page) => p.getByRole('button', { name: 'Música', exact: true }).click();
+/** Abre la vista grande de Música (el botón la abre y la cierra). */
+const panelMusica = async (p: Page) => {
+  const b = p.getByRole('button', { name: 'Música', exact: true }).first();
+  if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click();
+};
+const campo = (p: Page) => p.getByLabel('Buscar un tema o pegar un link');
 
 test('música: sin rol no se agrega; con DJ (agregar) sí, y los permisos cambian en vivo', async ({ browser }) => {
   const N = unico('G');
@@ -81,18 +86,16 @@ test('música: sin rol no se agrega; con DJ (agregar) sí, y los permisos cambia
   await entrarVoz([a, b]);
   await panelMusica(b);
   await expect(b.getByText('Para agregar canciones hace falta un rol que lo permita.')).toBeVisible();
-  await expect(b.getByRole('button', { name: 'Agregar' })).toHaveCount(0);
-  await b.keyboard.press('Escape');
+  await expect(campo(b)).toHaveCount(0);
   await rolParaBeto(a, N, 'DJ', ['Agregar canciones']);
   await panelMusica(b);
-  await expect(b.getByRole('button', { name: 'Agregar' })).toBeVisible();
-  await b.keyboard.press('Escape');
+  await expect(campo(b)).toBeVisible();
   // Ana le saca el rol: a Beto se le va el botón sin recargar.
   await configuracion(a, N, 'Participantes');
   await a.getByRole('button', { name: /^Roles de Beto/ }).click();
   await a.getByRole('group', { name: /^Elegir roles de Beto/ }).getByRole('checkbox', { name: 'DJ' }).uncheck();
   await panelMusica(b);
-  await expect(b.getByRole('button', { name: 'Agregar' })).toHaveCount(0);
+  await expect(campo(b)).toHaveCount(0);
 });
 
 test('un Moderador silencia a Caro desde la llamada; sobre la admin no tiene opciones', async ({ browser }) => {

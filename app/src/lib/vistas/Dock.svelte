@@ -7,8 +7,8 @@
   import { CALIDADES, leerPrefs, guardarPrefs, type Calidad } from '../prefs';
   import Botonera from './Botonera.svelte';
   import { tocados } from '../botonera.svelte';
-  import Musica from './Musica.svelte';
   import AhoraSuena from './AhoraSuena.svelte';
+  import { musica } from '../musica/musica.svelte';
   import YoutubeJuntos from './YoutubeJuntos.svelte';
   import { sesion } from '../sesion.svelte';
   import { fuentes, conNativo, type Fuente } from '../transmisorNativo';
@@ -21,9 +21,8 @@
 
   const g = $derived(grupos.lista.find((x) => x.id === voz.grupoId));
 
-  // Panelcitos de Sonidos, Música y YouTube juntos, pegados a su botón.
+  // Panelcitos de Sonidos y YouTube juntos, pegados a su botón. Música abre su vista grande en la sala.
   let abiertoSonidos = $state(false);
-  let abiertoMusica = $state(false);
   let abiertoYoutube = $state(false);
   let posPanel = $state({ x: 0, y: 0 });
   // popovertarget abre y cierra (y no se pelea con el cierre al tocar afuera); acá solo se ubica.
@@ -195,7 +194,7 @@
       </div>
     {:else}{@render botonCamara(20)}{/if}
     <button class="icono magenta" aria-pressed={abiertoSonidos} popovertarget="dock-sonidos" onclick={ubicarPanel} aria-label="Sonidos" title="Sonidos"><AudioWaveform size={20} strokeWidth={1.75} /></button>
-    <button class="icono violeta" aria-pressed={abiertoMusica} popovertarget="dock-musica" onclick={ubicarPanel} aria-label="Música" title="Música"><Music size={20} strokeWidth={1.75} /></button>
+    <button class="icono violeta" aria-pressed={musica.grande} onclick={() => (musica.grande = !musica.grande)} aria-label="Música" title="Música"><Music size={20} strokeWidth={1.75} /></button>
     <button class="icono rojo-yt" aria-pressed={abiertoYoutube} popovertarget="dock-youtube" onclick={ubicarPanel} aria-label="YouTube juntos" title="Ver un video de YouTube juntos"><TvMinimalPlay size={20} strokeWidth={1.75} /></button>
     <span class="separador"></span>
     <button class="icono colgar" onclick={salirVoz} aria-label="Desconectarse" title="Desconectarse"><PhoneOff size={20} strokeWidth={1.75} /></button>
@@ -216,7 +215,7 @@
   <button class="icono" class:apagado={voz.ensordecido} onclick={() => ensordecer(!voz.ensordecido)} aria-label={voz.ensordecido ? 'Activar sonido' : 'Ensordecerme'}>
     {#if voz.ensordecido}<HeadphoneOff size={22} strokeWidth={1.75} />{:else}<Headphones size={22} strokeWidth={1.75} />{/if}</button>
   {@render botonCamara(22)}
-  <button class="icono violeta" popovertarget="dock-musica" onclick={ubicarPanel} aria-label="Música"><Music size={22} strokeWidth={1.75} /></button>
+  <button class="icono violeta" aria-pressed={musica.grande} onclick={() => (musica.grande = !musica.grande)} aria-label="Música"><Music size={22} strokeWidth={1.75} /></button>
   <button class="icono" aria-label="Chat de la sala" onclick={() => { navMovil.chatSala = true; conAtras(() => (navMovil.chatSala = false)); }}><MessageSquare size={22} strokeWidth={1.75} /></button>
   <button class="icono" popovertarget="dock-mas" aria-label="Más opciones"><Ellipsis size={22} strokeWidth={1.75} /></button>
   <button class="icono colgar" onclick={salirVoz} aria-label="Desconectarse"><PhoneOff size={22} strokeWidth={1.75} /></button>
@@ -242,7 +241,7 @@
     <span><strong>{voz.conectando ? 'Conectando…' : 'Conectado'}</strong><small>{voz.salaNombre}{g ? ` · ${g.name}` : ''}</small></span>
   </div>
   {@render isla()}
-  <div class="derecha"><AhoraSuena cola={ubicarPanel} /></div>
+  <div class="derecha"><AhoraSuena /></div>
 </footer>
 {/if}
 
@@ -256,9 +255,6 @@
   {#if g}{#key g.id}<Botonera grupoId={g.id} puedeSubir={puedo(g, sesion.usuario?.id, 'subirSonidos')}
     puedeEditar={(x) => puedo(g, sesion.usuario?.id, 'botonera') || (x.owner === sesion.usuario?.id && puedo(g, sesion.usuario?.id, 'subirSonidos'))}
     puedeBorrar={(x) => puedo(g, sesion.usuario?.id, 'borrarSonidos') || (x.owner === sesion.usuario?.id && puedo(g, sesion.usuario?.id, 'subirSonidos'))} />{/key}{/if}
-</div>
-<div popover id="dock-musica" class="panel" style="left:{posPanel.x}px;bottom:{posPanel.y}px" ontoggle={(e) => (abiertoMusica = e.newState === 'open')}>
-  <Musica />
 </div>
 <div popover id="dock-youtube" class="panel" style="left:{posPanel.x}px;bottom:{posPanel.y}px" ontoggle={(e) => (abiertoYoutube = e.newState === 'open')}>
   <YoutubeJuntos />
