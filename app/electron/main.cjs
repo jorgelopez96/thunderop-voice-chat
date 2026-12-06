@@ -3,6 +3,7 @@
 // Electron trae Chromium, con WebRTC, cámara y compartir pantalla.
 const { app, BrowserWindow, Menu, Tray, desktopCapturer, ipcMain, net, protocol, session, shell } = require('electron');
 const { execFile } = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
@@ -11,6 +12,9 @@ const { pathToFileURL } = require('node:url');
 
 const ORIGEN = 'app://thunderop';
 const SERVIDOR = 'https://thunderop.duckdns.org';
+// Clave pública de las actualizaciones de Linux. La privada no sale de la PC de Jorge (scripts/firmar-linux.mjs):
+// aunque alguien tomara el servidor, no puede hacer instalar (como root, en el .deb) un archivo que no firmamos.
+const CLAVE = crypto.createPublicKey({ key: Buffer.from('MCowBQYDK2VwAyEAFC/CvwCqGV7lGBAWsNGu2wNG+jX3oZ97MERvrVY9Xek=', 'base64'), format: 'der', type: 'spki' });
 const WEB = path.join(__dirname, 'web');
 const ICONO = path.join(__dirname, 'icono.png');
 
@@ -88,7 +92,7 @@ function esMayor(a, b) {
 async function buscarActualizacion(token) {
   const r = await net.fetch(`${SERVIDOR}/api/actualizacion/latest-linux.json`, { headers: { Authorization: token } });
   if (!r.ok) return null;
-  const { version } = await r.json();
+  const { version, firmas } = await r.json();
   if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version) || !esMayor(version, app.getVersion())) return null;
   if (bajada?.version === version) return version;
   // En la carpeta del usuario (no en /tmp, compartida): nadie más puede cambiar el archivo antes de que apt lo instale como root.
@@ -98,8 +102,19 @@ async function buscarActualizacion(token) {
   const archivo = path.join(carpeta, formato());
   const d = await net.fetch(`${SERVIDOR}/api/actualizacion/${formato()}`, { headers: { Authorization: token } });
   if (!d.ok || !d.body) throw new Error(`No se pudo bajar la actualización (${d.status})`);
-  await pipeline(Readable.fromWeb(d.body), fs.createWriteStream(archivo + '.parcial'));
-  await fs.promises.rename(archivo + '.parcial', archivo);
+  const parcial = archivo + '.parcial';
+  await pipeline(Readable.fromWeb(d.body), fs.createWriteStream(parcial));
+  // La firma cubre formato, versión y sha256: tampoco sirve servir un archivo firmado de otra versión.
+  const sha = await new Promise((ok, mal) => {
+    const h = crypto.createHash('sha256');
+    fs.createReadStream(parcial).on('data', (b) => h.update(b)).on('error', mal).on('end', () => ok(h.digest('hex')));
+  });
+  const firma = typeof firmas?.[formato()] === 'string' ? Buffer.from(firmas[formato()], 'base64') : null;
+  if (!firma || !crypto.verify(null, Buffer.from(`${formato()}\n${version}\n${sha}`), CLAVE, firma)) {
+    await fs.promises.rm(parcial, { force: true });
+    throw new Error('La actualización no tiene una firma válida');
+  }
+  await fs.promises.rename(parcial, archivo);
   bajada = { version, archivo };
   return version;
 }
