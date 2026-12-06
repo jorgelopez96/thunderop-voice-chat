@@ -13,3 +13,8 @@ server/.env.local
 
 # compilación del transmisor (ruta corta por los headers de libwebrtc)
 .lkt/
+
+# app de Linux (Electron): se generan al compilar
+app/electron/web/
+app/electron/dist/
+app/electron/icono.png

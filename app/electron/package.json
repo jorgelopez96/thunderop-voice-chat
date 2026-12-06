@@ -1,0 +1,31 @@
+{
+  "name": "thunderop",
+  "productName": "Thunderop",
+  "version": "0.0.0",
+  "description": "Chat de voz, pantalla y música con amigos",
+  "private": true,
+  "main": "main.cjs",
+  "author": { "name": "Thunderop", "email": "noreply@thunderop.com" },
+  "homepage": "https://www.thunderop.com",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.thunderop.app",
+    "productName": "Thunderop",
+    "executableName": "thunderop",
+    "artifactName": "thunderop-${version}.${ext}",
+    "directories": { "output": "dist" },
+    "files": ["main.cjs", "preload.cjs", "selector-preload.cjs", "selector.html", "selector.js", "icono.png", "web/**/*"],
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Network",
+      "icon": "icono.png",
+      "synopsis": "Chat de voz con amigos"
+    }
+  }
+}

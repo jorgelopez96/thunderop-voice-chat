@@ -81,8 +81,8 @@ WantedBy=multi-user.target
 UNIT
 }
 servicio livekit "$DEST/livekit-server --config $DEST/livekit.yaml"
-# CORS acotado: solo la app de escritorio (tauri.localhost), la versión web, la página y el desarrollo local.
-ORIGENES="https://app.thunderop.com,https://www.thunderop.com,https://thunderop.com,https://thunderop-web.vercel.app,http://tauri.localhost,tauri://localhost,http://localhost:1420,http://localhost:5173"
+# CORS acotado: solo la app de escritorio (tauri.localhost; app://thunderop es la de Linux, Electron), la versión web, la página y el desarrollo local.
+ORIGENES="https://app.thunderop.com,https://www.thunderop.com,https://thunderop.com,https://thunderop-web.vercel.app,http://tauri.localhost,tauri://localhost,app://thunderop,http://localhost:1420,http://localhost:5173"
 servicio pocketbase "$DEST/pocketbase serve --http=127.0.0.1:8090 --dir $DEST/pb_data --migrationsDir $DEST/pb_migrations --hooksDir $DEST/pb_hooks --origins=$ORIGENES"
 
 # Si LiveKit arranca antes que la red (o cambia la IP pública), no anuncia la IP pública y la voz

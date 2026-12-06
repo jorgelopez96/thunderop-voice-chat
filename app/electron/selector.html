@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:">
+  <title>Elegí qué compartir</title>
+  <style>
+    body { margin: 0; padding: 20px; background: #161821; color: #e8e9f0; font: 14px system-ui, sans-serif; }
+    h1 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+    h2 { font-size: 12px; font-weight: 600; color: #9a9cb0; text-transform: uppercase; letter-spacing: .04em; margin: 18px 0 8px; }
+    .grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    button.fuente { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: #1f2230; color: inherit;
+      border: 1px solid #2c3042; border-radius: 10px; cursor: pointer; text-align: left; font: inherit; }
+    button.fuente:hover, button.fuente:focus-visible { border-color: #8b7cf6; outline: none; }
+    button.fuente img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #0f1117; border-radius: 6px; }
+    button.fuente span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    footer { display: flex; justify-content: flex-end; margin-top: 18px; }
+    #cancelar { padding: 8px 16px; background: #2c3042; color: inherit; border: 0; border-radius: 8px; cursor: pointer; font: inherit; }
+  </style>
+</head>
+<body>
+  <h1>Elegí qué compartir</h1>
+  <h2>Pantallas</h2>
+  <div class="grilla" id="pantallas"></div>
+  <h2>Ventanas</h2>
+  <div class="grilla" id="ventanas"></div>
+  <footer><button id="cancelar">Cancelar</button></footer>
+  <script src="selector.js"></script>
+</body>
+</html>

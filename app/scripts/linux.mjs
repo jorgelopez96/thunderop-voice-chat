@@ -1,35 +1,30 @@
-// node scripts/linux.mjs midominio.duckdns.org: arma la app de Linux (AppImage y .deb) apuntando al servidor.
+// node scripts/linux.mjs: arma la app de Linux (AppImage y .deb) con Electron (ver app/electron/main.cjs).
+// El WebView de Tauri en Linux (WebKitGTK) viene sin WebRTC en las distros: no había voz. Electron trae Chromium.
+// La interfaz es la compilación web (`vite build --mode web`, servidor de producción en .env.web).
 // Corre en Linux (lo usa .github/workflows/linux.yml); deja los archivos en app/release/linux/.
 // Por ahora sin autoactualizador: cada versión nueva se baja de nuevo.
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const dominio = process.argv.slice(2).find((x) => !x.startsWith('--'));
-if (!dominio) {
-  console.error('Uso: node scripts/linux.mjs midominio.duckdns.org');
-  process.exit(1);
-}
-const conf = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
-const csp = conf.app.security.csp
-  .replaceAll('http://127.0.0.1:8090', `https://${dominio}`)
-  .replaceAll('ws://127.0.0.1:7880', `wss://${dominio}`);
-const extra = join(tmpdir(), 'thunderop-linux.json');
-writeFileSync(extra, JSON.stringify({ app: { security: { csp } } }));
+const app = fileURLToPath(new URL('../', import.meta.url));
+const electron = join(app, 'electron');
+const { version } = JSON.parse(readFileSync(join(app, 'src-tauri/tauri.conf.json'), 'utf8'));
+const correr = (args, cwd) => execFileSync('npx', args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
 
-const tauri = fileURLToPath(new URL('../node_modules/@tauri-apps/cli/tauri.js', import.meta.url));
-execFileSync(process.execPath, [tauri, 'build', '--config', extra], {
-  stdio: 'inherit',
-  env: { ...process.env, VITE_PB_URL: `https://${dominio}` },
-});
+correr(['vite', 'build', '--mode', 'web'], app);
+rmSync(join(electron, 'web'), { recursive: true, force: true });
+cpSync(join(app, 'build'), join(electron, 'web'), { recursive: true });
+copyFileSync(join(app, 'src-tauri/icons/icon.png'), join(electron, 'icono.png'));
 
-const bundle = fileURLToPath(new URL('../src-tauri/target/release/bundle/', import.meta.url));
-const salida = fileURLToPath(new URL('../release/linux/', import.meta.url));
+rmSync(join(electron, 'dist'), { recursive: true, force: true });
+correr(['electron-builder', '--linux', '--publish', 'never', `-c.extraMetadata.version=${version}`], electron);
+
+const salida = join(app, 'release/linux');
 mkdirSync(salida, { recursive: true });
-for (const [dir, ext] of [['appimage', '.AppImage'], ['deb', '.deb']]) {
-  const f = readdirSync(join(bundle, dir)).find((x) => x.endsWith(ext));
-  copyFileSync(join(bundle, dir, f), join(salida, `thunderop-${conf.version}${ext}`));
+for (const ext of ['.AppImage', '.deb']) {
+  const f = readdirSync(join(electron, 'dist')).find((x) => x.endsWith(ext));
+  copyFileSync(join(electron, 'dist', f), join(salida, `thunderop-${version}${ext}`));
 }
 console.log(`\nListo: ${salida}`);

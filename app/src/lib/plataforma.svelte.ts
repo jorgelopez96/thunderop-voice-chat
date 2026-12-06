@@ -6,6 +6,8 @@ const sistemaMovil = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iP
 export const esEscritorio = isTauri() && !sistemaMovil;
 /** App instalada en el celular (APK): Tauri en Android/iOS. */
 export const appMovil = isTauri() && sistemaMovil;
+/** App de Linux (Electron, ver app/electron): por dentro se porta como la web, pero los links y el login van al navegador del sistema. */
+export const enElectron = typeof window !== 'undefined' && 'thunderopElectron' in window;
 /** App de escritorio en Windows: transmisor nativo, sonido de la PC, atajos globales e inactividad salen de ganchos de Windows. */
 export const esWindows = esEscritorio && /Windows/i.test(navigator.userAgent);
 

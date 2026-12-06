@@ -1,6 +1,6 @@
 import { isTauri } from '@tauri-apps/api/core';
 import { pb } from './pb';
-import { appMovil } from './plataforma.svelte';
+import { appMovil, enElectron } from './plataforma.svelte';
 import { anotar, mensajeError } from './sesion.svelte';
 
 export type Falta = 'verificar' | 'invitacion' | 'terminos' | 'perfil';
@@ -57,6 +57,9 @@ export async function entrarCon(proveedor: 'google' | 'microsoft') {
   if (isTauri()) {
     const { openUrl } = await import('@tauri-apps/plugin-opener');
     await pb.collection('users').authWithOAuth2({ provider: proveedor, urlCallback: (url) => { void openUrl(url); } });
+  } else if (enElectron) {
+    // App de Linux: Google no deja entrar desde un navegador embebido; window.open lo manda al del sistema (electron/main.cjs).
+    await pb.collection('users').authWithOAuth2({ provider: proveedor, urlCallback: (url) => { window.open(url, '_blank'); } });
   } else await pb.collection('users').authWithOAuth2({ provider: proveedor });
   anotar(true, '');
   await cargarEstado();

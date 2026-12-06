@@ -16,7 +16,7 @@ const PB = `http://127.0.0.1:${process.env.E2E_PB_PORT ?? 8091}`;
 let admin: PocketBase | undefined;
 
 /** Cuenta completa (confirmada, invitada, términos y perfil al día) creada como superusuario: la pública queda frenada por la guarda de cuentas. */
-export async function crearCuenta(page: Page, nombre: string) {
+export async function crearCuenta(page: Page, nombre: string, inicio = '/') {
   if (!admin) {
     admin = new PocketBase(PB);
     admin.autoCancellation(false);
@@ -28,7 +28,7 @@ export async function crearCuenta(page: Page, nombre: string) {
     email, password: 'clave-segura-123', passwordConfirm: 'clave-segura-123', name: `${nombre}${sufijo}`,
     username: `${nombre.toLowerCase()}${sufijo}`, terminos: 1, perfilCompleto: true, nacimiento: '1996-01-01', verified: true, invitado: true,
   });
-  await page.goto('/');
+  await page.goto(inicio);
   await page.getByLabel('Usuario o email').fill(email);
   await page.getByLabel('Contraseña').fill('clave-segura-123');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
