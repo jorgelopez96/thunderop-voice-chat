@@ -4,11 +4,10 @@ export type Novedad = { version: string; fecha: string; cambios: { tipo: 'nuevo'
 
 export const NOVEDADES: Novedad[] = [
   {
-    version: '0.18.0', fecha: '2026-12-05', cambios: [
-      { tipo: 'nuevo', texto: 'Configuración nueva: las secciones van en un menú al costado, agrupadas y con buscador. Arriba está tu perfil para editarlo sin salir.' },
-      { tipo: 'nuevo', texto: 'Fondo Negro en Apariencia: negro puro, y combina con cualquier color.' },
-      { tipo: 'arreglo', texto: 'En Configuración ya no se cortan los nombres de las secciones. Apariencia y Rendimiento ahora son secciones separadas.' },
-      { tipo: 'arreglo', texto: 'Celular: Configuración muestra primero la lista de secciones y, al tocar una, la abre a pantalla completa.' },
+    version: '0.18.1', fecha: '2026-12-06', cambios: [
+      { tipo: 'nuevo', texto: 'App de Linux renovada: ahora entra a la voz, suena la música y se puede compartir pantalla o una ventana, igual que en Windows y en el celular.' },
+      { tipo: 'nuevo', texto: 'Linux: cuando sale una versión nueva aparece el botón Actualizar, como en Windows.' },
+      { tipo: 'arreglo', texto: 'Todas las plataformas quedan en la misma versión.' },
     ],
   },
 ];

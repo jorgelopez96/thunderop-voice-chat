@@ -29,6 +29,18 @@ test('app de Linux (Electron): entra a la voz y el audio llega', async ({ page: 
       .then((s) => Object.entries(s.remotos).find(([n]) => n.startsWith('Ana'))?.[1].bytes ?? 0);
     const antes = await bytes();
     await expect.poll(bytes, { timeout: 10_000 }).toBeGreaterThan(antes + 5000);
+
+    // Compartir pantalla: Electron no trae selector; el propio (selector.html) lista pantallas y ventanas.
+    await a.getByRole('button', { name: 'Transmitir', exact: true }).click();
+    await a.getByRole('combobox').selectOption('720p30');
+    const selector = app.waitForEvent('window');
+    await a.getByRole('button', { name: 'Empezar' }).click();
+    const s = await selector;
+    await s.locator('#pantallas button.fuente').first().click();
+    const tarjeta = b.locator('section.voz li', { hasText: 'Ana' });
+    await expect(tarjeta.getByText('EN VIVO')).toBeVisible({ timeout: 15_000 });
+    await tarjeta.getByRole('button', { name: 'Ver' }).click();
+    await expect(b.locator('.escenario video')).toBeVisible({ timeout: 15_000 });
   } finally {
     await app.close();
   }
