@@ -1,4 +1,4 @@
-import { esEscritorio } from './plataforma.svelte';
+import { enElectron, esEscritorio } from './plataforma.svelte';
 import { pb } from './pb';
 import type { Update } from '@tauri-apps/plugin-updater';
 
@@ -17,7 +17,21 @@ export function progresoDe(bajado: number, total: number | undefined): number {
   return Math.min(1, Math.max(0, bajado / total));
 }
 
+// App de Linux (Electron, ver electron/main.cjs): siempre de fondo, sin cartel al abrir. Cuando la nueva está bajada
+// aparece el mismo botón Actualizar; instalar pide la contraseña (.deb) o reemplaza el AppImage, y reabre la app.
+type ActualizarElectron = { buscar(token: string): Promise<string | null>; instalar(): Promise<void> };
+const deElectron = () => (window as unknown as { thunderopElectron: { actualizar: ActualizarElectron } }).thunderopElectron.actualizar;
+
+async function buscarEnLinux() {
+  if (!pb.authStore.token) return;
+  try {
+    const v = await deElectron().buscar(pb.authStore.token);
+    if (v) actualizacion.pendiente = v;
+  } catch (e) { console.error(e); }
+}
+
 export async function buscarActualizacion(silenciosa = false) {
+  if (enElectron && !import.meta.env.DEV) { actualizacion.estado = 'lista'; void buscarEnLinux(); return; }
   if (import.meta.env.DEV || !esEscritorio) { actualizacion.estado = 'lista'; return; }
   if (silenciosa && bajada) return;
   try {
@@ -43,5 +57,6 @@ export async function buscarActualizacion(silenciosa = false) {
 
 /** Instala la versión ya bajada; el instalador de Windows cierra la app y la vuelve a abrir. */
 export async function reiniciarParaActualizar() {
+  if (enElectron) return deElectron().instalar();
   await bajada?.install();
 }

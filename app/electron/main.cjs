@@ -2,11 +2,15 @@
 // El WebView de Tauri en Linux (WebKitGTK) viene sin WebRTC en las distros y no se podía entrar a la voz;
 // Electron trae Chromium, con WebRTC, cámara y compartir pantalla.
 const { app, BrowserWindow, Menu, Tray, desktopCapturer, ipcMain, net, protocol, session, shell } = require('electron');
+const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { Readable } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 const { pathToFileURL } = require('node:url');
 
 const ORIGEN = 'app://thunderop';
+const SERVIDOR = 'https://thunderop.duckdns.org';
 const WEB = path.join(__dirname, 'web');
 const ICONO = path.join(__dirname, 'icono.png');
 
@@ -69,6 +73,60 @@ function elegirFuente(fuentes) {
   });
 }
 
+// Actualizaciones: la interfaz pasa la sesión (el servidor solo las da a cuentas). Se baja el mismo formato con el
+// que se instaló: AppImage (corre con $APPIMAGE) o .deb. Queda en temp hasta que se toque "Actualizar".
+const formato = () => (process.env.APPIMAGE ? 'thunderop.AppImage' : 'thunderop.deb');
+let bajada = null; // { version, archivo }
+let bajando = null;
+
+function esMayor(a, b) {
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+
+async function buscarActualizacion(token) {
+  const r = await net.fetch(`${SERVIDOR}/api/actualizacion/latest-linux.json`, { headers: { Authorization: token } });
+  if (!r.ok) return null;
+  const { version } = await r.json();
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version) || !esMayor(version, app.getVersion())) return null;
+  if (bajada?.version === version) return version;
+  // En la carpeta del usuario (no en /tmp, compartida): nadie más puede cambiar el archivo antes de que apt lo instale como root.
+  const carpeta = path.join(app.getPath('userData'), 'actualizacion');
+  await fs.promises.rm(carpeta, { recursive: true, force: true });
+  await fs.promises.mkdir(carpeta, { recursive: true, mode: 0o700 });
+  const archivo = path.join(carpeta, formato());
+  const d = await net.fetch(`${SERVIDOR}/api/actualizacion/${formato()}`, { headers: { Authorization: token } });
+  if (!d.ok || !d.body) throw new Error(`No se pudo bajar la actualización (${d.status})`);
+  await pipeline(Readable.fromWeb(d.body), fs.createWriteStream(archivo + '.parcial'));
+  await fs.promises.rename(archivo + '.parcial', archivo);
+  bajada = { version, archivo };
+  return version;
+}
+
+ipcMain.handle('actualizar:buscar', (_e, token) => {
+  if (process.platform !== 'linux' || typeof token !== 'string' || !token) return null;
+  bajando ??= buscarActualizacion(token).finally(() => { bajando = null; });
+  return bajando;
+});
+
+// AppImage: se reemplaza el archivo y se vuelve a abrir. .deb: apt lo instala con la contraseña (ventanita de pkexec).
+ipcMain.handle('actualizar:instalar', async () => {
+  if (!bajada) return;
+  if (process.env.APPIMAGE) {
+    const destino = process.env.APPIMAGE;
+    await fs.promises.copyFile(bajada.archivo, destino + '.nuevo');
+    await fs.promises.chmod(destino + '.nuevo', 0o755);
+    await fs.promises.rename(destino + '.nuevo', destino);
+    app.relaunch({ execPath: destino, args: [] });
+  } else {
+    await new Promise((ok, mal) => execFile('pkexec', ['apt-get', 'install', '-y', bajada.archivo], (err) => (err ? mal(err) : ok())));
+    app.relaunch();
+  }
+  saliendo = true;
+  app.exit(0);
+});
+
 function crearVentana() {
   ventana = new BrowserWindow({
     width: 1200, height: 760, minWidth: 960, minHeight: 640, title: 'Thunderop', icon: ICONO,
@@ -121,6 +179,11 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   protocol.handle('app', servirWeb);
   const ses = session.defaultSession;
+  // El reproductor de música es el de YouTube embebido: sin Referer (app:// no lo manda) responde el error 153 y no suena.
+  ses.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube.com/*', 'https://www.youtube-nocookie.com/*'] }, (d, seguir) => {
+    if (!d.requestHeaders.Referer) d.requestHeaders.Referer = 'https://www.thunderop.com/';
+    seguir({ requestHeaders: d.requestHeaders });
+  });
   ses.setPermissionRequestHandler((_wc, permiso, responder, datos) => responder(PERMISOS.has(permiso) && deLaApp(datos.requestingUrl)));
   ses.setPermissionCheckHandler((_wc, permiso, origen) => PERMISOS.has(permiso) && deLaApp(origen));
   ses.setDisplayMediaRequestHandler(async (_pedido, responder) => {

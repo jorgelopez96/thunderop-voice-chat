@@ -431,6 +431,18 @@ describe('actualizaciones con sesión', () => {
     expect([exe.status, await exe.text()]).toEqual([200, 'instalador de prueba']);
     expect((await fetch(`${h.url}/api/actualizacion/thunderop.apk`, { headers: { Authorization: token } })).status).toBe(404);
   });
+
+  it('app de Linux: latest-linux.json, .deb y AppImage solo con sesión', async () => {
+    for (const f of ['latest-linux.json', 'thunderop.deb', 'thunderop.AppImage']) expect((await fetch(`${h.url}/api/actualizacion/${f}`)).status).toBe(401);
+    const { authStore: { token } } = await h.nuevoUsuario('actlinux');
+    const j = await (await fetch(`${h.url}/api/actualizacion/latest-linux.json`, { headers: { Authorization: token } })).json();
+    expect(j.version).toBe('9.9.8');
+    for (const f of ['thunderop.deb', 'thunderop.AppImage']) {
+      const r = await fetch(`${h.url}/api/actualizacion/${f}`, { headers: { Authorization: token } });
+      expect(r.status).toBe(200);
+      expect(r.headers.get('content-disposition')).toContain(f);
+    }
+  });
 });
 
 describe('Google/Microsoft, configuración y limpieza', () => {

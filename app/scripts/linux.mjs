@@ -2,8 +2,8 @@
 // El WebView de Tauri en Linux (WebKitGTK) viene sin WebRTC en las distros: no había voz. Electron trae Chromium.
 // La interfaz es la compilación web (`vite build --mode web`, servidor de producción en .env.web).
 // Corre en Linux (lo usa .github/workflows/linux.yml); deja los archivos en app/release/linux/.
-// Por ahora sin autoactualizador: cada versión nueva se baja de nuevo.
-import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+// Se actualiza sola: la app consulta latest-linux.json (ver electron/main.cjs).
+import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,4 +27,6 @@ for (const ext of ['.AppImage', '.deb']) {
   const f = readdirSync(join(electron, 'dist')).find((x) => x.endsWith(ext));
   copyFileSync(join(electron, 'dist', f), join(salida, `thunderop-${version}${ext}`));
 }
+// Va a /opt/thunderop/descargas junto con thunderop.deb/.AppImage en instaladores/: con eso la app avisa que hay versión nueva.
+writeFileSync(join(salida, 'latest-linux.json'), JSON.stringify({ version }) + '\n');
 console.log(`\nListo: ${salida}`);
