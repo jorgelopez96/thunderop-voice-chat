@@ -26,6 +26,9 @@
       "category": "Network",
       "icon": "icono.png",
       "synopsis": "Chat de voz con amigos"
+    },
+    "deb": {
+      "fpm": ["--replaces=thunderop-voice-chat", "--conflicts=thunderop-voice-chat"]
     }
   }
 }
