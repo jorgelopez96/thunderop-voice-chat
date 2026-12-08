@@ -79,6 +79,15 @@ test('transmitir y ver una pantalla', async ({ browser }) => {
   await expect(tarjeta(b, 'Ana').getByLabel('Silenciado')).toHaveCount(0, { timeout: 10_000 });
   expect(await mismoVideo(b)).toBe(true);
 
+  // Imagen con imagen: el video sale a la ventanita flotante y vuelve con el mismo botón.
+  await b.getByLabel('Pantalla de Ana').hover();
+  await b.getByRole('button', { name: 'Imagen con imagen' }).click();
+  await expect.poll(() => b.evaluate(() => document.pictureInPictureElement?.getAttribute('aria-label'))).toMatch(/^Pantalla de Ana/);
+  await expect(b.getByRole('button', { name: 'Imagen con imagen' })).toHaveAttribute('aria-pressed', 'true');
+  await b.getByRole('button', { name: 'Imagen con imagen' }).click();
+  await expect.poll(() => b.evaluate(() => document.pictureInPictureElement)).toBeNull();
+  await expect(b.getByRole('button', { name: 'Imagen con imagen' })).toHaveAttribute('aria-pressed', 'false');
+
   // Ver → Dejar de ver → Ver rápido: la desuscripción vieja no se lleva el <video> nuevo.
   // La pista vieja termina ~100-250 ms después de dejar de ver: se vuelve a ver antes, con varias pausas.
   for (const ms of [0, 60]) {

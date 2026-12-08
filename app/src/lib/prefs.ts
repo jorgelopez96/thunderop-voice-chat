@@ -30,8 +30,8 @@ export type PrefsVoz = { entrada?: string; salida?: string; camara?: string; con
 const CLAVE = 'dm.voz';
 // Versión del formato: lo guardado antes de la 2 tenía la supresión apagada por defecto; se reenciende una vez.
 // Antes de la 3, los volúmenes eran la ganancia directa; ahora la ganancia es el doble (ver voz.svelte.ts): se dividen a la mitad.
-const VERSION = 3;
-const DEFAULTS: PrefsVoz = { conCamara: false, supresion: true, supresionFuerte: false, volumenes: {}, calidadCam: {}, calidad: '1080p60', previa: 'grande', volBotonera: 0.8, volMusica: 50, gananciaDb: 0, sonidoMensajes: true, notificaciones: true, avisoMensajes: true, avisoMenciones: true, hora24: true, fondoCam: 'no',
+const VERSION = 4;
+const DEFAULTS: PrefsVoz = { conCamara: false, supresion: true, supresionFuerte: false, volumenes: {}, calidadCam: {}, calidad: '1080p60', previa: 'grande', volBotonera: 0.8, volMusica: 70, gananciaDb: 0, sonidoMensajes: true, notificaciones: true, avisoMensajes: true, avisoMenciones: true, hora24: true, fondoCam: 'no',
   espejoCam: true, tonoCam: 'natural', camEsquina: 'bd', camTamano: 'mediana', camAlEntrar: false, avisoCorte: true };
 
 export function leerPrefs(): PrefsVoz {
@@ -45,9 +45,10 @@ export function leerPrefs(): PrefsVoz {
     const calidad = (Object.keys(CALIDADES) as Calidad[]).find((c) => c === p.calidad) ?? DEFAULTS.calidad;
     const rango = (v: unknown, max: number, def: number) => (typeof v === 'number' && v >= 0 && v <= max ? v : def); // NaN falla la comparación
     return { entrada: texto(p.entrada), salida: texto(p.salida), camara: texto(p.camara), conCamara: p.conCamara === true, supresion: p.v >= 2 ? p.supresion === true : true, supresionFuerte: p.supresionFuerte === true, volumenes, calidadCam, calidad,
+      // La música antes iba lineal (v < 4): se pasa a la barra con curva para que suene igual que antes.
       // Antes era sí/no (`vistaPrevia`): el que la había ocultado la sigue teniendo oculta.
       previa: (['grande', 'chica', 'oculta'] as const).find((m) => m === p.previa) ?? (p.vistaPrevia === false ? 'oculta' : DEFAULTS.previa),
-      volBotonera: rango(p.volBotonera, 1, DEFAULTS.volBotonera), volMusica: rango(p.volMusica, 100, DEFAULTS.volMusica),
+      volBotonera: rango(p.volBotonera, 1, DEFAULTS.volBotonera), volMusica: ((v) => (!(p.v >= 4) && v === p.volMusica ? Math.round(Math.sqrt(v * 100)) : v))(rango(p.volMusica, 100, DEFAULTS.volMusica)),
       sonidoMensajes: p.sonidoMensajes !== false, notificaciones: p.notificaciones !== false,
       avisoMensajes: p.avisoMensajes !== false, avisoMenciones: p.avisoMenciones !== false, hora24: p.hora24 !== false,
       fondoCam: FONDOS.find((f) => f === p.fondoCam) ?? DEFAULTS.fondoCam,

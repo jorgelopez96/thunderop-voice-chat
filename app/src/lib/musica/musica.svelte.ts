@@ -138,8 +138,10 @@ export async function ordenar(nuevas: Cancion[]) {
 }
 
 /** Volumen de la música (0 a 100), aparte del de las voces. Se guarda en prefs. */
-/** Ensordecido no escucha nada, tampoco la música (el volumen elegido se conserva para cuando vuelva). */
-const oido = (v: number) => (voz.ensordecido ? 0 : v);
+/** Ensordecido no escucha nada, tampoco la música (el volumen elegido se conserva para cuando vuelva).
+ *  El de la barra va con curva: el oído no es lineal y el 5 % de YouTube ya suena fuerte. 10 → 1, 50 → 25, 100 → 100. */
+export const volumenYoutube = (v: number) => (v <= 0 ? 0 : Math.max(1, Math.round((v * v) / 100)));
+const oido = (v: number) => (voz.ensordecido ? 0 : volumenYoutube(v));
 // `v` se calcula antes del `?.`: si no, sin reproductor no se lee `voz.ensordecido` y el efecto nunca se vuelve a correr.
 $effect.root(() => { $effect(() => { const v = oido(leerPrefs().volMusica); rp?.volumen(v); }); });
 

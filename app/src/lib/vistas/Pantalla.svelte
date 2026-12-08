@@ -1,6 +1,6 @@
 <script lang="ts">
   import { lleno } from '../rango';
-  import { Volume2, VolumeX, Maximize, X, Eye, RotateCw } from '@lucide/svelte';
+  import { Volume2, VolumeX, Maximize, X, Eye, RotateCw, PictureInPicture2 } from '@lucide/svelte';
   import { voz, ver, pistaPantalla, volumenPantalla, camSobrePantalla } from '../voz.svelte';
   import Video from './Video.svelte';
   import { volumenPantallaDe, FILTRO_TONO } from '../prefs';
@@ -32,6 +32,18 @@
   // Celular en pantalla completa: zoom con dos dedos y el botón para girarla 90°.
   const agrandada = $derived(completa.sid === sid || completa.sid === 'todas');
   let zoom = $state<Zoom>({ s: 1, x: 0, y: 0 });
+  // Imagen con imagen (la ventanita flotante del navegador): solo donde el motor la tiene. Es del video, no del escenario:
+  // la cámara de encima no va. LiveKit sigue bajando el video aunque la app quede atrás o minimizada.
+  const hayImagenEnImagen = typeof document !== 'undefined' && document.pictureInPictureEnabled && !esCelular;
+  let escenario = $state<HTMLDivElement>();
+  let enVentanita = $state(false);
+  async function imagenEnImagen() {
+    const video = escenario?.querySelector<HTMLVideoElement>('.lienzo > video');
+    if (!video) return;
+    if (document.pictureInPictureElement === video) { await document.exitPictureInPicture().catch(() => {}); return; }
+    video.addEventListener('leavepictureinpicture', () => (enVentanita = false), { once: true });
+    enVentanita = await video.requestPictureInPicture().then(() => true, () => false);
+  }
   function sonar(v: number) {
     if (v) ultimo = v;
     pct = v;
@@ -40,7 +52,7 @@
 </script>
 
 <!-- Pantalla completa sobre el contenedor (no el <video>): el mute nativo del video no toca el audio, que va por otra pista. -->
-<div class="escenario" class:completa={completa.sid === sid} class:girada={completa.sid === sid && completa.girada}
+<div class="escenario" bind:this={escenario} class:completa={completa.sid === sid} class:girada={completa.sid === sid && completa.girada}
   use:zoomTactil={{ activo: esCelular && agrandada, girada: completa.girada, alCambiar: (z) => (zoom = z) }}>
   <div class="lienzo" style:transform={zoom.s > 1 ? `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})` : undefined}>
   {#if pista}<Video {pista} etiqueta={`Pantalla de ${p?.nombre ?? ''}`} />{/if}
@@ -62,6 +74,10 @@
     {#if esCelular && agrandada && (orientacion.vertical || completa.girada)}
       <button class="icono" onclick={() => (completa.girada = !completa.girada)} aria-pressed={completa.girada}
         aria-label={completa.girada ? 'Volver a vertical' : 'Girar la transmisión'} title="Girar"><RotateCw size={16} strokeWidth={1.75} /></button>
+    {/if}
+    {#if hayImagenEnImagen}
+      <button class="icono" onclick={imagenEnImagen} aria-pressed={enVentanita} aria-label="Imagen con imagen"
+        title={enVentanita ? 'Volver a la app' : 'Imagen con imagen'}><PictureInPicture2 size={16} strokeWidth={1.75} /></button>
     {/if}
     <button class="icono" onclick={pantallaCompleta} aria-label="Pantalla completa" title="Pantalla completa"><Maximize size={16} strokeWidth={1.75} /></button>
   </div>

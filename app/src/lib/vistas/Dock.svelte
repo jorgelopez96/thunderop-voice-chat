@@ -378,7 +378,7 @@
   .flotante { position: fixed; inset: auto 0 24px; margin: 0 auto; width: fit-content; padding: 0; border: 0; background: none; overflow: visible;
     transition: opacity var(--dur-media); }
   .flotante.quieto:not(:hover):not(:focus-within) { opacity: 0; }
-  .derecha { display: flex; justify-content: flex-end; min-width: 0; }
+  .derecha { display: flex; justify-content: flex-end; min-width: 0; container: pildora / inline-size; }
   .estado { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .estado span { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
   .estado strong { font-weight: 650; font-size: 13.5px; }

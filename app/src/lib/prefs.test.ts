@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { leerPrefs, guardarPrefs, volumenPantallaDe, guardarVolumenPantalla } from './prefs';
 import { volumen } from './voz.svelte';
 
-const DEFAULTS = { conCamara: false, supresion: true, supresionFuerte: false, volumenes: {}, calidadCam: {}, calidad: '1080p60', previa: 'grande', volBotonera: 0.8, volMusica: 50, gananciaDb: 0, sonidoMensajes: true, notificaciones: true, avisoMensajes: true, avisoMenciones: true, hora24: true, fondoCam: 'no',
+const DEFAULTS = { conCamara: false, supresion: true, supresionFuerte: false, volumenes: {}, calidadCam: {}, calidad: '1080p60', previa: 'grande', volBotonera: 0.8, volMusica: 70, gananciaDb: 0, sonidoMensajes: true, notificaciones: true, avisoMensajes: true, avisoMenciones: true, hora24: true, fondoCam: 'no',
   espejoCam: true, tonoCam: 'natural', camEsquina: 'bd', camTamano: 'mediana', camAlEntrar: false, avisoCorte: true };
 
 describe('prefs de voz', () => {
@@ -91,11 +91,14 @@ describe('prefs de voz', () => {
   });
 
   it('volBotonera (0-1) y volMusica (0-100): defaults, valores válidos e inválidos', () => {
-    localStorage.setItem('dm.voz', JSON.stringify({ volBotonera: 0.3, volMusica: 70 }));
+    localStorage.setItem('dm.voz', JSON.stringify({ v: 4, volBotonera: 0.3, volMusica: 70 }));
     expect(leerPrefs()).toMatchObject({ volBotonera: 0.3, volMusica: 70 });
+    // Antes de la curva (v < 4) el 25 lineal es el 50 de la barra nueva: suena igual.
+    localStorage.setItem('dm.voz', JSON.stringify({ v: 3, volMusica: 25 }));
+    expect(leerPrefs()).toMatchObject({ volMusica: 50 });
     for (const malo of [{ volBotonera: 2, volMusica: 101 }, { volBotonera: -1, volMusica: -5 }, { volBotonera: '1', volMusica: null }]) {
       localStorage.setItem('dm.voz', JSON.stringify(malo));
-      expect(leerPrefs()).toMatchObject({ volBotonera: 0.8, volMusica: 50 });
+      expect(leerPrefs()).toMatchObject({ volBotonera: 0.8, volMusica: 70 });
     }
     localStorage.setItem('dm.voz', JSON.stringify({ volBotonera: 0, volMusica: 0 }));
     expect(leerPrefs()).toMatchObject({ volBotonera: 0, volMusica: 0 });

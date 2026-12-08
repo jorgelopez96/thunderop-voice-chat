@@ -32,13 +32,49 @@ export function guardarAtajo(a: Accion, t: Tecla | null) {
   void avisarAsignadas();
 }
 
-/** Espera la próxima tecla o botón del mouse que se apriete (en cualquier ventana). `cancelar()` la corta con null. */
+// El gancho de Windows puede no estar (un antivirus o anticheat no lo deja poner) o Windows lo pudo haber sacado sin avisar.
+// `falla`: se apretó una tecla con Thunderop adelante y el gancho no la vio, o no se pudo poner; Configuración lo avisa.
+export const gancho = $state({ falla: false });
+type EstadoGancho = { puesto: boolean; error: number; ultimoMs: number };
+
+/** Mira si el gancho quedó puesto (al abrir la solapa de atajos). */
+export async function revisarGancho() {
+  const e = await invoke<EstadoGancho>('atajos_estado').catch(() => null);
+  if (e && !e.puesto) gancho.falla = true;
+}
+
+const BOTON_DOM: Record<number, [number, string]> = { 1: [0x1_0004, 'Botón de la rueda'], 3: [0x1_0005, 'Botón lateral de atrás'], 4: [0x1_0006, 'Botón lateral de adelante'] };
+const nombreDom = (e: KeyboardEvent) => (e.key.length === 1 ? e.key.toUpperCase() : e.code || e.key);
+
+/** Espera la próxima tecla o botón del mouse que se apriete (en cualquier ventana). `cancelar()` la corta con null.
+ *  Con Thunderop adelante la página también la ve: si el gancho no la mandó enseguida, no está andando; se usa la de la
+ *  página (en Windows `keyCode` es el mismo código de tecla), se avisa y se vuelve a poner el gancho. */
 export function capturar(): { tecla: Promise<Tecla | null>; cancelar: () => void } {
   let fin: (t: Tecla | null) => void = () => {};
-  const tecla = new Promise<Tecla | null>((ok) => (fin = ok));
+  let listo = false;
+  const tecla = new Promise<Tecla | null>((ok) => (fin = (t) => { if (!listo) { listo = true; ok(t); } }));
   const oyente = import('@tauri-apps/api/event').then(({ once }) => once<Tecla>('atajo-capturado', (e) => fin(e.payload)));
   oyente.then(() => invoke('atajos_capturar', { si: true })).catch(() => fin(null));
-  void tecla.finally(() => oyente.then((f) => f()).catch(() => {}));
+
+  const porLaPagina = (t: Tecla) => setTimeout(async () => {
+    if (listo) return;
+    const e = await invoke<EstadoGancho>('atajos_estado').catch(() => null);
+    if (listo || (e && Date.now() - e.ultimoMs < 1500)) return; // el gancho la vio: ya va a llegar
+    gancho.falla = true;
+    invoke('atajos_capturar', { si: false }).catch(() => {});
+    invoke('atajos_reenganchar').catch(() => {});
+    fin(t);
+  }, 400);
+  const tecladoDom = (e: KeyboardEvent) => { if (!e.repeat && e.keyCode) { e.preventDefault(); porLaPagina({ codigo: e.keyCode, nombre: nombreDom(e) }); } };
+  const mouseDom = (e: MouseEvent) => { const b = BOTON_DOM[e.button]; if (b) { e.preventDefault(); porLaPagina({ codigo: b[0], nombre: b[1] }); } };
+  addEventListener('keydown', tecladoDom, true);
+  addEventListener('mousedown', mouseDom, true);
+
+  void tecla.finally(() => {
+    removeEventListener('keydown', tecladoDom, true);
+    removeEventListener('mousedown', mouseDom, true);
+    oyente.then((f) => f()).catch(() => {});
+  });
   return { tecla, cancelar: () => { invoke('atajos_capturar', { si: false }).catch(() => {}); fin(null); } };
 }
 

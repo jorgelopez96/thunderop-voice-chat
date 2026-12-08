@@ -108,6 +108,10 @@
   // Sin nada en escena (compu y celular): las tarjetas llenan el espacio centradas y sin scroll, como Discord. Se prueba cada
   // cantidad de columnas y queda la que da la tarjeta más ancha (16:9) que entra a lo ancho y a lo alto.
   let anchoF = $state(0), altoF = $state(0);
+  // Dos escenarios (transmisión y música, por ejemplo) van de costado; si el lugar es más alto que ancho (monitor parado,
+  // o ventana chica con el chat abierto), uno abajo del otro: de costado quedaban dos tiras finitas.
+  let anchoC = $state(0), altoC = $state(0);
+  const apilados = $derived(!pantalla.movil && anchoC > 0 && anchoC < altoC * 0.8); // la cuadrada sin chat queda de costado
   const ajustada = $derived(!enEscena && !enfocado);
   const grilla = $derived.by(() => {
     const n = voz.participantes.length, gap = 8, w = anchoF - 12, h = altoF - 12; // 6px de margen: el brillo de quien habla no se corta
@@ -142,7 +146,7 @@
 {/snippet}
 
 <section class="voz entra" class:conChat={chatAbierto && !pantalla.movil} class:movil={pantalla.movil} style:--ancho-chat="{anchoChat}px">
-  <div class="centro">
+  <div class="centro" bind:clientWidth={anchoC} bind:clientHeight={altoC}>
     <header>
       {#if volver}<button class="icono" aria-label="Volver" title="Volver" onclick={volver}><ChevronLeft size={22} strokeWidth={1.75} /></button>{/if}
       {#if abrirSalas}<button class="icono" aria-label="Abrir salas" title="Salas" onclick={abrirSalas}><Menu size={20} strokeWidth={1.75} /></button>{/if}
@@ -175,7 +179,7 @@
     {#if enEscena}
       <!-- Una sola: grande. Varias: lado a lado si entran a un tamaño que se distinga, si no una abajo de la otra. -->
       <!-- Todas las que se miran entran en el espacio que hay, sin scroll: 1 = entera, 2 = mitad y mitad, 3-4 = de a dos. -->
-      <div class="escenarios" class:completa={completa.sid === 'todas'} class:girada={completa.sid === 'todas' && completa.girada} data-n={Math.min(enEscena, 5)}>
+      <div class="escenarios" class:apilados={apilados && completa.sid !== 'todas'} class:completa={completa.sid === 'todas'} class:girada={completa.sid === 'todas' && completa.girada} data-n={Math.min(enEscena, 5)}>
         {#each voz.viendo as sid (sid)}<Pantalla {sid} />{/each}
         {#if previaGrande}<PreviaPropia grande />{/if}
         {#if youtube.actual}<EscenarioYoutube />{/if}
@@ -329,6 +333,10 @@
   .escenarios[data-n='3'], .escenarios[data-n='4'] { grid-template-columns: 1fr 1fr; }
   .escenarios[data-n='5'] { grid-template-columns: repeat(3, 1fr); }
   .voz.movil .escenarios { grid-template-columns: 1fr; }
+  .escenarios.apilados[data-n='2'] { grid-template-columns: 1fr; }
+  .escenarios.apilados[data-n='5'] { grid-template-columns: 1fr 1fr; }
+  /* Pantalla completa con todas: según el monitor (parado, una abajo de la otra). */
+  @media (orientation: portrait) { .voz:not(.movil) .escenarios.completa[data-n='2'] { grid-template-columns: 1fr; } }
   .escenarios.completa { position: fixed; inset: 0; z-index: 100; padding: 4px; gap: 4px; background: #000; }
   /* Girada (celular): rotada 90° y del tamaño de la pantalla de costado. */
   .escenarios.completa.girada { inset: auto; top: 50%; left: 50%; width: 100dvh; height: 100dvw; transform: translate(-50%, -50%) rotate(90deg); }

@@ -4,10 +4,13 @@ export type Novedad = { version: string; fecha: string; cambios: { tipo: 'nuevo'
 
 export const NOVEDADES: Novedad[] = [
   {
-    version: '0.18.1', fecha: '2026-12-06', cambios: [
-      { tipo: 'nuevo', texto: 'App de Linux renovada: ahora entra a la voz, suena la música y se puede compartir pantalla o una ventana, igual que en Windows y en el celular.' },
-      { tipo: 'nuevo', texto: 'Linux: cuando sale una versión nueva aparece el botón Actualizar, como en Windows.' },
-      { tipo: 'arreglo', texto: 'Todas las plataformas quedan en la misma versión.' },
+    version: '0.18.2', fecha: '2026-12-07', cambios: [
+      { tipo: 'nuevo', texto: 'La ventana se achica más: entra en media pantalla de un monitor vertical, con otra ventana abajo.' },
+      { tipo: 'nuevo', texto: 'Imagen con imagen en las transmisiones: la sacás a una ventanita flotante y la seguís viendo mientras hacés otra cosa.' },
+      { tipo: 'nuevo', texto: 'Con la ventana parada (monitor vertical), la música y la transmisión van una abajo de la otra.' },
+      { tipo: 'nuevo', texto: 'Volumen de la música más fino: de 1 en 1, con el porcentaje, y suave en lo más bajo. El parlante de la barrita abre el volumen.' },
+      { tipo: 'arreglo', texto: 'La barrita de la música ya no se corta con la ventana angosta.' },
+      { tipo: 'arreglo', texto: 'Atajos: si Windows no le pasa el teclado a Thunderop, el atajo se asigna igual, la app vuelve a engancharse y te avisa qué revisar.' },
     ],
   },
 ];

@@ -144,7 +144,7 @@ ipcMain.handle('actualizar:instalar', async () => {
 
 function crearVentana() {
   ventana = new BrowserWindow({
-    width: 1200, height: 760, minWidth: 960, minHeight: 640, title: 'Thunderop', icon: ICONO,
+    width: 1200, height: 760, minWidth: 800, minHeight: 600, title: 'Thunderop', icon: ICONO,
     backgroundColor: '#161821', autoHideMenuBar: true, show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false,

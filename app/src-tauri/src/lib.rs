@@ -98,7 +98,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(audio::Captura::default())
         .manage(transmisor::Transmisor::default())
-        .invoke_handler(tauri::generate_handler![audio::iniciar_audio, audio::detener_audio, transmisor::fuentes_transmisor, transmisor::iniciar_transmisor, transmisor::calidad_transmisor, transmisor::detener_transmisor, memoria_baja, animaciones_ventana, maximizada, inactivo_ms, atajos::atajos_asignar, atajos::atajos_capturar, salir])
+        .invoke_handler(tauri::generate_handler![audio::iniciar_audio, audio::detener_audio, transmisor::fuentes_transmisor, transmisor::iniciar_transmisor, transmisor::calidad_transmisor, transmisor::detener_transmisor, memoria_baja, animaciones_ventana, maximizada, inactivo_ms, atajos::atajos_asignar, atajos::atajos_capturar, atajos::atajos_estado, atajos::atajos_reenganchar, salir])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

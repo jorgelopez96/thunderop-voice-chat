@@ -9,6 +9,7 @@
   import { leerPrefs } from '../prefs';
   import { voz } from '../voz.svelte';
   import Musica from './Musica.svelte';
+  import { esCelular } from '../plataforma.svelte';
 
   // Vista grande de Música: un escenario más de la sala (como YouTube juntos). Lo que suena con la tapa grande y,
   // al lado, Buscar y Cola. Abrirla y achicarla es de cada uno; pausar, saltear y mezclar le pasan a toda la sala ("cola").
@@ -65,7 +66,8 @@
         <div class="volumen">
           <button class="icono" onclick={mutear} aria-label={vol ? 'Silenciar música' : 'Activar música'} title={vol ? 'Silenciar música' : 'Activar música'}>
             {#if vol}<Volume2 size={18} strokeWidth={1.75} />{:else}<VolumeX size={18} strokeWidth={1.75} />{/if}</button>
-          <input type="range" min="0" max="100" step="5" bind:value={vol} style={lleno(vol, 0, 100)} aria-label="Volumen de la música" oninput={() => volumenMusica(vol)} />
+          {#if !esCelular}<input type="range" min="0" max="100" step="1" bind:value={vol} style={lleno(vol, 0, 100)} aria-label="Volumen de la música" oninput={() => volumenMusica(vol)} />
+            <span class="num pct">{vol}%</span>{/if}
         </div>
       </div>
     {:else}
@@ -77,7 +79,7 @@
 </div></div>
 
 <style>
-  .escenario { container-type: size; position: relative; min-width: 0; height: 100%; min-height: 0;
+  .escenario { container-type: size; position: relative; min-width: 0; height: 100%; min-height: 0; overflow-y: auto;
     background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio-grande); box-shadow: var(--sombra-2); }
   .cuerpo { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); gap: 12px; padding: 12px; }
   :global([data-modo='moderno']) .escenario { animation: aparece 280ms var(--curva-salida); }
@@ -97,6 +99,7 @@
   .medio { display: flex; align-items: center; gap: 14px; }
   .volumen { justify-self: end; display: flex; align-items: center; gap: 4px; }
   .volumen input { width: 70px; padding: 0; background: none; border: 0; }
+  .pct { min-width: 34px; color: var(--tenue); font-size: 12px; text-align: right; }
   .redondo { width: 48px; height: 48px; padding: 0; border-radius: 50%; background: var(--texto); color: var(--fondo); border: 0; }
   .redondo:hover:not(:disabled) { background: #fff; }
   .columna { min-height: 0; display: flex; flex-direction: column; padding: 12px; background: var(--fondo); border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); }
@@ -116,6 +119,8 @@
     .controles { grid-area: controles; width: 100%; }
     .redondo { width: 40px; height: 40px; }
   }
-  /* Celular: el volumen queda solo como silenciar (el del teléfono hace el resto). */
-  @container (max-width: 480px) { .volumen input { display: none; } }
+  /* Angosta: el volumen pasa a su propio renglón, abajo (al costado no entraba). En el celular queda solo silenciar (el del teléfono hace el resto). */
+  @container (max-width: 480px) { .volumen { grid-column: 1 / -1; justify-self: center; } }
+  /* Bajita (ventana chica con otra cosa al lado o abajo): Buscar/Cola/Letra se salían de la tarjeta; ahora la tarjeta scrollea. */
+  @container (max-height: 380px) { .cuerpo { height: auto; grid-template-rows: auto 320px; } }
 </style>

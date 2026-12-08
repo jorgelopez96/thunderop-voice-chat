@@ -11,6 +11,7 @@
   import { voz } from '../voz.svelte';
   import { leerPrefs } from '../prefs';
   import { irALaLlamada, viendoLaLlamada } from '../navMovil.svelte';
+  import { alTocar, estabaAbierto } from '../menu';
 
   // Píldora de lo que suena (en el dock; en el celular, abajo de la sala). El título abre la vista grande; con ella abierta, la píldora no se ve.
 
@@ -20,6 +21,15 @@
     if (vol) antes = vol;
     vol = vol ? 0 : antes;
     volumenMusica(vol);
+  }
+  // El volumen sale en un cartelito arriba del parlante: en la píldora no entraba con la ventana angosta.
+  let panelVol = $state<HTMLElement>();
+  let posVol = $state({ derecha: 0, abajo: 0 });
+  function abrirVolumen(e: MouseEvent) {
+    if (estabaAbierto(panelVol)) return;
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    posVol = { derecha: Math.max(8, innerWidth - r.right - 8), abajo: innerHeight - r.top + 8 };
+    panelVol?.showPopover();
   }
   let p = $state(progreso());
   $effect(() => { const i = setInterval(() => (p = progreso()), 500); return () => clearInterval(i); });
@@ -41,10 +51,15 @@
     {#if puedoCola}<button class="icono" onclick={() => (musica.pausado ? reanudar() : pausar())} aria-label={musica.pausado ? 'Reanudar' : 'Pausar'} title={musica.pausado ? 'Reanudar' : 'Pausar'}>
       {#if musica.pausado}<Play size={16} strokeWidth={1.75} />{:else}<Pause size={16} strokeWidth={1.75} />{/if}</button>
     <button class="icono" onclick={saltar} disabled={!enCola} aria-label="Saltar" title={enCola ? 'Pasar a la siguiente (para todos)' : 'No hay otra canción en la cola'}><SkipForward size={16} strokeWidth={1.75} /></button>{/if}
+    <button class="icono" onpointerdown={() => alTocar(panelVol)} onclick={abrirVolumen} aria-label="Volumen de la música" title="Volumen de la música">
+      {#if vol}<Volume2 size={16} strokeWidth={1.75} />{:else}<VolumeX size={16} strokeWidth={1.75} />{/if}</button>
+    <div class="pista"><span style="transform:scaleX({pct / 100})"></span></div>
+  </div>
+  <div popover class="panel-vol" bind:this={panelVol} style:right="{posVol.derecha}px" style:bottom="{posVol.abajo}px">
     <button class="icono" onclick={mutear} aria-label={vol ? 'Silenciar música' : 'Activar música'} title={vol ? 'Silenciar música' : 'Activar música'}>
       {#if vol}<Volume2 size={16} strokeWidth={1.75} />{:else}<VolumeX size={16} strokeWidth={1.75} />{/if}</button>
-    <input type="range" min="0" max="100" step="5" bind:value={vol} style={lleno(vol, 0, 100)} aria-label="Volumen de la música" oninput={() => volumenMusica(vol)} />
-    <div class="pista"><span style="transform:scaleX({pct / 100})"></span></div>
+    <input type="range" min="0" max="100" step="1" bind:value={vol} style={lleno(vol, 0, 100)} aria-label="Volumen de la música" oninput={() => volumenMusica(vol)} />
+    <span class="num pct">{vol}%</span>
   </div>
 {/if}
 
@@ -63,7 +78,11 @@
   .pista { position: absolute; left: 14px; right: 14px; bottom: 0; height: 2px; border-radius: 999px; background: var(--elevado-2); overflow: hidden; }
   .pista span { display: block; height: 100%; background: var(--acento); transform-origin: left; }
   :global([data-modo='moderno']) .pista span { transition: transform .5s linear; }
-  /* El volumen aparece al pasar el mouse (o al llegar con el teclado). */
-  input[type='range'] { flex: none; width: 0; opacity: 0; padding: 0; background: none; border: 0; transition: width .2s, opacity .2s; }
-  .barra:hover input[type='range'], .barra:focus-within input[type='range'] { width: 64px; opacity: 1; }
+  /* Con poco lugar (ventana angosta) el título se va entero: si no quedaba una rayita y apretaba los botones. */
+  @container pildora (max-width: 300px) { .titulo { display: none; } }
+  .panel-vol { position: fixed; inset: auto; margin: 0; padding: 6px 12px 6px 6px; align-items: center; gap: 8px; background: var(--elevado); color: var(--texto);
+    border: 1px solid var(--borde-fuerte); border-radius: 999px; box-shadow: var(--luz-borde), var(--sombra-2); }
+  .panel-vol:popover-open { display: flex; }
+  .panel-vol input { width: 140px; padding: 0; background: none; border: 0; }
+  .pct { min-width: 34px; color: var(--tenue); font-size: 12px; text-align: right; }
 </style>

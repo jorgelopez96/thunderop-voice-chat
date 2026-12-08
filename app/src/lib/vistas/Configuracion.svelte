@@ -2,12 +2,12 @@
   import CampoClave from './CampoClave.svelte';
   import { cerrarAfuera } from '../afuera';
   import { lleno } from '../rango';
-  import { User, Mic, Monitor, Bell, Palette, Trash2, Check, X, Keyboard, Camera, MicOff, Headphones, Music, MessageSquare, AtSign, Volume2, Info, Play, Mouse, Plus, Radio, Gauge, Search, Pencil, LogOut, ChevronRight, ArrowLeft, Clock, Languages, Sparkles } from '@lucide/svelte';
+  import { User, Mic, Monitor, Bell, Palette, Trash2, Check, X, Keyboard, Camera, MicOff, Headphones, Music, MessageSquare, AtSign, Volume2, Info, Play, Mouse, Plus, Radio, Gauge, Search, Pencil, LogOut, ChevronRight, ArrowLeft, Clock, Languages, Sparkles, TriangleAlert } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Apodo from './Apodo.svelte';
   import Perfil from './Perfil.svelte';
   import { NOVEDADES } from '../novedades';
-  import { atajos, guardarAtajo, capturar, ESC, BOTONES_MOUSE, type Accion } from '../atajos.svelte';
+  import { atajos, guardarAtajo, capturar, gancho, revisarGancho, ESC, BOTONES_MOUSE, type Accion } from '../atajos.svelte';
   import { voz, vistaPrevia, dispositivos, elegirEntrada, elegirSalida, cambiarSupresion, cambiarSupresionFuerte, cambiarGanancia, cambiarCalidad } from '../voz.svelte';
   import ConfigCamara from './ConfigCamara.svelte';
   import { probarNotificacion } from '../notificaciones.svelte';
@@ -88,6 +88,7 @@
     if (t && t.codigo !== ESC) guardarAtajo(a, t);
   }
   $effect(() => () => asignando?.cancelar());
+  $effect(() => { if (solapa === 'atajos') void revisarGancho(); });
 
   const u = $derived(sesion.usuario);
   let ocupado = $state(false);
@@ -256,6 +257,11 @@
     <section>
       <p class="aviso"><Info size={16} strokeWidth={1.75} /><span>Andan con la app atrás o en la bandeja, mientras estés en una sala de voz. Usá una tecla que no escribas
         (F13 a F24, Pausa, las del teclado numérico) o un botón del mouse. Con un juego abierto como administrador, Windows no los deja pasar.</span></p>
+      {#if gancho.falla}
+        <p class="aviso alerta" role="alert"><TriangleAlert size={16} strokeWidth={1.75} /><span><strong>Windows no le está pasando el teclado y el mouse a Thunderop.</strong>
+          El atajo se guardó igual y la app volvió a intentar engancharse, pero con Thunderop atrás puede no andar. Suele ser un antivirus,
+          el anticheat de un juego o el programa del teclado o el mouse. Probá cerrarlo o abrir Thunderop como administrador.</span></p>
+      {/if}
       <div class="filas">
         {#each ACCIONES as [id, texto, ayuda, Icono] (id)}
           {@const t = atajos[id]}
@@ -502,6 +508,8 @@
   .ic { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: var(--radio-tarjeta); background: var(--acento-suave); color: var(--acento-texto); }
   .aviso { display: flex; gap: 10px; margin: 0; padding: 12px 14px; color: var(--tenue); font-size: 13px; line-height: 1.5; background: var(--hondo); border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); }
   .aviso :global(svg) { flex: none; margin-top: 2px; color: var(--acento-texto); }
+  .aviso.alerta { margin-top: 12px; color: var(--texto); border-color: var(--peligro); }
+  .aviso.alerta :global(svg) { color: var(--peligro); }
   .atajo { display: flex; align-items: center; gap: 4px; flex: none; }
   /* Como una tecla de verdad. Ancho fijo: con nombres largos ("Botón lateral de atrás") quedaban de distinto ancho. */
   .tecla { width: 230px; justify-content: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650;
